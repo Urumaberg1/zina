@@ -7,6 +7,7 @@ header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 startAppSession();
 $userId = requireAuthenticatedUser();
+const CALL_MAX_PARTICIPANTS = 8;
 
 function callRequestData() {
     $data = json_decode(file_get_contents('php://input'), true);
@@ -121,27 +122,38 @@ try {
             jsonResponse(['error' => 'Choose a valid direct or group call.'], 400);
         }
 
+        $conn->beginTransaction();
         if ($groupId) {
+            $groupStmt = $conn->prepare('SELECT id FROM chat_groups WHERE id = ? FOR UPDATE');
+            $groupStmt->execute([$groupId]);
+            if (!$groupStmt->fetch()) {
+                $conn->rollBack();
+                jsonResponse(['error' => 'This group no longer exists.'], 404);
+            }
             $memberStmt = $conn->prepare('SELECT user_id FROM group_members WHERE group_id = ? ORDER BY user_id');
             $memberStmt->execute([$groupId]);
             $participantIds = array_map('intval', array_column($memberStmt->fetchAll(), 'user_id'));
             if (!in_array($userId, $participantIds, true)) {
+                $conn->rollBack();
                 jsonResponse(['error' => 'You are not a member of this group.'], 403);
             }
             if (count($participantIds) < 2) {
+                $conn->rollBack();
                 jsonResponse(['error' => 'Add another member before starting a group call.'], 400);
             }
-            $activeStmt = $conn->prepare("SELECT id FROM calls WHERE group_id = ? AND status = 'active' LIMIT 1");
+            $activeStmt = $conn->prepare("SELECT id FROM calls WHERE group_id = ? AND status = 'active' LIMIT 1 FOR UPDATE");
             $activeStmt->execute([$groupId]);
         } else {
             $low = min($userId, $otherId);
             $high = max($userId, $otherId);
             $friendStmt = $conn->prepare("
-                SELECT 1 FROM friendships
+                SELECT id FROM friendships
                 WHERE user_low = ? AND user_high = ? AND status = 'accepted'
+                FOR UPDATE
             ");
             $friendStmt->execute([$low, $high]);
             if (!$friendStmt->fetch()) {
+                $conn->rollBack();
                 jsonResponse(['error' => 'You can call after accepting a friend request.'], 403);
             }
             $participantIds = [$userId, $otherId];
@@ -150,18 +162,15 @@ try {
                 WHERE c.group_id IS NULL AND c.status = 'active'
                     AND ((c.initiated_by = ? AND c.direct_user_id = ?)
                         OR (c.initiated_by = ? AND c.direct_user_id = ?))
-                LIMIT 1
+                LIMIT 1 FOR UPDATE
             ");
             $activeStmt->execute([$userId, $otherId, $otherId, $userId]);
         }
-        if ($groupId) {
-            $activeStmt->execute();
-        }
         if ($activeStmt->fetch()) {
+            $conn->rollBack();
             jsonResponse(['error' => 'There is already an active call in this conversation.'], 409);
         }
 
-        $conn->beginTransaction();
         $callId = sprintf(
             '%s-%s-%s-%s-%s',
             bin2hex(random_bytes(4)),
@@ -210,6 +219,30 @@ try {
             $conn->rollBack();
             jsonResponse(['error' => 'This call has ended.'], 409);
         }
+        $participantStmt = $conn->prepare('
+            SELECT status FROM call_participants
+            WHERE call_id = ? AND user_id = ?
+            FOR UPDATE
+        ');
+        $participantStmt->execute([$callId, $userId]);
+        $participant = $participantStmt->fetch();
+        if (!$participant) {
+            $conn->rollBack();
+            jsonResponse(['error' => 'You were not invited to this call.'], 403);
+        }
+        if ($participant['status'] === 'joined') {
+            $conn->commit();
+            jsonResponse(['status' => 'success']);
+        }
+        $joinedStmt = $conn->prepare("
+            SELECT COUNT(*) FROM call_participants
+            WHERE call_id = ? AND status = 'joined'
+        ");
+        $joinedStmt->execute([$callId]);
+        if ((int)$joinedStmt->fetchColumn() >= CALL_MAX_PARTICIPANTS) {
+            $conn->rollBack();
+            jsonResponse(['error' => 'This call is full (maximum 8 participants).'], 409);
+        }
         $conn->prepare('DELETE FROM call_signals WHERE call_id = ? AND (sender_id = ? OR receiver_id = ?)')
             ->execute([$callId, $userId, $userId]);
         $conn->prepare("UPDATE call_participants SET status = 'joined', joined_at = CURRENT_TIMESTAMP, is_muted = 0, is_camera_enabled = 0, is_sharing_screen = 0, last_seen_at = NULL WHERE call_id = ? AND user_id = ?")
@@ -219,7 +252,7 @@ try {
     }
 
     if ($action === 'decline') {
-        if ($call['status'] !== 'active' || $call['participant_status'] !== 'ringing') {
+        if ($call['status'] !== 'active' || !in_array($call['participant_status'], ['ringing', 'left'], true)) {
             jsonResponse(['error' => 'This call is no longer available to decline.'], 409);
         }
         $conn->prepare("
@@ -260,7 +293,7 @@ try {
         if ($call['status'] === 'ended' || $call['participant_status'] !== 'joined') {
             jsonResponse(['error' => 'Join the call before sending signaling data.'], 409);
         }
-        if (!in_array($type, ['offer', 'answer', 'candidate'], true) || !$recipientId || !is_array($payload)) {
+        if (!in_array($type, ['offer', 'answer', 'candidate', 'screen_settings'], true) || !$recipientId || !is_array($payload)) {
             jsonResponse(['error' => 'Invalid call signaling data.'], 400);
         }
         $encoded = json_encode($payload, JSON_UNESCAPED_UNICODE);

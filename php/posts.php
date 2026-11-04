@@ -6,6 +6,8 @@
 require_once __DIR__ . '/config.php';
 setCorsHeaders();
 startAppSession();
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 
 $method = $_SERVER['REQUEST_METHOD'];
 
@@ -51,11 +53,21 @@ function getPosts() {
         jsonResponse(['error' => 'A valid post cursor is required.'], 400);
     }
 
+    $friendVisibility = $userId > 0
+        ? " OR (p.visibility = 'friends' AND EXISTS (
+            SELECT 1 FROM friendships post_friends
+            WHERE post_friends.status = 'accepted'
+                AND post_friends.user_low = LEAST(p.user_id, $userId)
+                AND post_friends.user_high = GREATEST(p.user_id, $userId)
+        ))"
+        : '';
     $where = $mine
         ? 'p.user_id = ?'
         : ($profileId
-            ? ($userId === (int)$profileId ? 'p.user_id = ?' : "p.user_id = ? AND p.visibility = 'public'")
-            : "p.visibility = 'public'");
+            ? ($userId === (int)$profileId
+                ? 'p.user_id = ?'
+                : "p.user_id = ? AND (p.visibility = 'public'$friendVisibility)")
+            : "(p.visibility = 'public'$friendVisibility)");
 
     $cursorWhere = $profilePage && $beforeId ? ' AND p.id < ?' : '';
     $pageSize = $profilePage ? 12 : 50;
@@ -174,12 +186,19 @@ function createPost() {
         jsonResponse(['error' => 'Write something or add an image before posting.'], 400);
     }
 
-    $visibility = $data['visibility'] ?? 'public';
+    $visibility = $data['visibility'] ?? null;
+    if ($visibility === null) {
+        $conn = initDatabase();
+        $conn->prepare('INSERT IGNORE INTO account_preferences (user_id) VALUES (?)')->execute([$userId]);
+        $preference = $conn->prepare('SELECT default_post_visibility FROM account_preferences WHERE user_id = ?');
+        $preference->execute([$userId]);
+        $visibility = $preference->fetchColumn() ?: 'public';
+    }
     if (!in_array($visibility, ['public', 'friends', 'private'], true)) {
         jsonResponse(['error' => 'Invalid post visibility.'], 400);
     }
     $image = savePostImage($data['image'] ?? null);
-    $conn = initDatabase();
+    $conn = $conn ?? initDatabase();
     $stmt = $conn->prepare('INSERT INTO posts (user_id, content, image, visibility) VALUES (?, ?, ?, ?)');
     try {
         $stmt->execute([$userId, $content, $image, $visibility]);

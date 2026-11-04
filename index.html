@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hive - Social Network</title>
+    <link rel="icon" type="image/png" href="favicon.png">
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-0MHDM7XR1B"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', 'G-0MHDM7XR1B');
+</script>
     <style>
         /* ========== DESIGN TOKENS & THEMING ========== */
         :root {
@@ -69,9 +79,10 @@
             position: fixed; inset: 0; z-index: 1000; display: none;
             width: 100%; height: 100%; border: 0; background: var(--bg);
         }
-        body.persistent-page-active > :not(#persistentPageFrame):not(#activeCallOverlay):not(.call-invite):not(#callScreenViewer) {
+        body.persistent-page-active > :not(#persistentPageFrame):not(#activeCallOverlay):not(.call-invite):not(#callScreenViewer):not(#fixedCalcWrapper):not(.popover.open) {
             visibility: hidden !important;
         }
+        body.persistent-page-active .navbar { z-index: 1001; }
         a { text-decoration: none; color: inherit; }
         button { cursor: pointer; font-family: inherit; border: none; outline: none; background: transparent; color: inherit; }
         input, textarea, select { font-family: inherit; outline: none; }
@@ -210,6 +221,7 @@
             animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .popover.open { display: block; }
+        body.persistent-page-active .popover.open { visibility: visible !important; }
         @keyframes popIn {
             from { opacity: 0; transform: translateY(-10px) scale(0.96); }
             to { opacity: 1; transform: translateY(0) scale(1); }
@@ -292,6 +304,7 @@
             position: relative; background-position: center; background-size: cover;
         }
         .profile-mini-body { padding: 0 16px 16px; text-align: center; margin-top: -36px; position: relative; z-index: 1; }
+        .guest-visitor .profile-mini-body { margin-top: 12px; }
         .profile-mini-avatar {
             width: 72px; height: 72px; border-radius: 50%; object-fit: cover;
             border: 4px solid var(--card); margin: 0 auto; position: relative; z-index: 2;
@@ -365,6 +378,8 @@
             overflow: hidden; cursor: pointer; transition: transform 0.25s, box-shadow 0.25s;
             box-shadow: var(--shadow-sm); border: 1px solid var(--border-light);
         }
+        .story-create { background: linear-gradient(145deg, #2563eb, #8b5cf6 55%, #ec4899); }
+        .story-create .story-overlay { background: linear-gradient(180deg, transparent 25%, rgba(15, 23, 42, .62)); }
         .story:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
         .story-img {
             width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease;
@@ -599,6 +614,9 @@
             padding: 8px 10px; background: var(--card); border-bottom: 1px solid var(--border-light);
             display: flex; align-items: center; justify-content: space-between; gap: 6px;
         }
+        .chat-window:not(.is-maximized) .chat-header { cursor: grab; touch-action: none; }
+        .chat-window:not(.is-maximized) .chat-header:active { cursor: grabbing; }
+        .chat-window.is-dragging { animation: none; }
         .chat-user { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; }
         .chat-user-pic { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: 0 0 auto; }
         .chat-user strong { font-size: 13px; display: block; line-height: 1.25; }
@@ -624,6 +642,7 @@
         .chat-controls .chat-maximize-btn { font-size: 19px; color: var(--text-secondary); }
         .chat-controls .chat-maximize-btn:hover { color: var(--text); }
         .chat-controls .chat-call-btn { width: 30px; height: 30px; flex-basis: 30px; color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, transparent); transition: background .18s ease, transform .18s ease; }
+        .chat-controls .chat-call-btn[hidden] { display: none; }
         .chat-controls .chat-call-btn:hover { background: color-mix(in srgb, var(--primary) 19%, transparent); transform: translateY(-1px); }
         .chat-controls .chat-call-btn.is-join-call { color: white; background: var(--green); }
         .chat-controls .chat-call-btn.is-join-call:hover { background: #16a34a; }
@@ -691,8 +710,9 @@
         .post-emoji-picker { position: absolute; bottom: calc(100% + 8px); left: 0; }
         .chat-reply-preview { display: none; align-items: center; justify-content: space-between; padding: 6px 12px; background: var(--hover-bg); border-top: 1px solid var(--border-light); font-size: 12px; }
         .chat-controls button { flex: 0 0 auto; }
-        .call-overlay { position: fixed; inset: 0; z-index: 5000; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 20px; }
-        .call-panel { width: min(760px, 100%); max-height: 90vh; overflow: auto; background: var(--card); color: var(--text); border-radius: 16px; padding: 18px; box-shadow: var(--shadow-lg); }
+        .call-overlay { position: fixed; inset: 0; z-index: 5000; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 20px; overscroll-behavior: contain; }
+        body.call-overlay-open { overflow: hidden; }
+        .call-panel { width: min(760px, 100%); max-height: 90vh; overflow: auto; overscroll-behavior: contain; background: var(--card); color: var(--text); border-radius: 16px; padding: 18px; box-shadow: var(--shadow-lg); }
         .call-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
         .call-panel-heading { min-width: 0; }
         .call-panel-heading h3 { margin: 0 0 4px; }
@@ -723,6 +743,11 @@
         .call-video-tile.is-speaking { border-color: #a855f7; box-shadow: 0 0 0 3px rgba(168,85,247,.34), 0 0 22px rgba(168,85,247,.55); }
         .call-video-tile.is-waiting .call-video-avatar { opacity: .35; }
         .call-video-tile video { width: 100%; height: 100%; min-height: 150px; max-height: 55vh; object-fit: contain; background: #171717; }
+        .call-video-tile .call-camera-video,
+        .call-video-tile .call-screen-video { width: 100%; height: 100%; min-height: 150px; max-height: 55vh; object-fit: contain; background: #171717; }
+        .call-video-tile .call-screen-video { display: none; }
+        .call-video-tile.is-sharing-screen .call-camera-video { position: absolute; top: 10px; right: 10px; z-index: 1; width: min(28%, 180px); height: auto; min-height: 0; max-height: 30%; aspect-ratio: 16 / 10; border: 1px solid rgba(255,255,255,.55); border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.55); }
+        .call-video-tile.is-sharing-screen .call-screen-video { position: absolute; inset: 0; display: block; }
         .call-video-avatar { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at center, #353044, #171717 72%); }
         .call-video-avatar img { width: clamp(72px, 18vw, 126px); height: clamp(72px, 18vw, 126px); border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.35); }
         .call-video-avatar span { width: clamp(72px, 18vw, 126px); height: clamp(72px, 18vw, 126px); display: grid; place-items: center; border-radius: 50%; background: #6d28d9; color: white; font-size: 36px; font-weight: 700; }
@@ -731,10 +756,14 @@
         .call-video-tile.is-muted .call-muted-icon { display: inline-block; }
         .call-participant-options { position: absolute; top: 7px; right: 7px; z-index: 2; }
         .call-participant-options > button { width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.68); color: white; font-size: 20px; cursor: pointer; }
-        .call-participant-menu { position: absolute; top: 34px; right: 0; width: 200px; padding: 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: #202027; color: white; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+        .call-participant-menu { position: absolute; top: 34px; right: 0; width: 220px; max-height: min(300px, calc(100vh - 90px)); overflow-x: hidden; overflow-y: scroll; overscroll-behavior: contain; scrollbar-gutter: stable; -webkit-overflow-scrolling: touch; touch-action: pan-y; padding: 10px; border: 1px solid rgba(255,255,255,.2); border-radius: 10px; background: #202027; color: white; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+        .call-participant-menu.is-floating { position: fixed; top: auto; right: auto; z-index: 7000; }
+        .call-video-tile:has(.call-participant-menu:not([hidden])) { overflow: visible; }
         .call-participant-menu label { display: block; font-size: 12px; }
         .call-participant-menu input { width: 100%; margin: 8px 0; accent-color: #a855f7; }
         .call-participant-menu button { width: 100%; height: auto; margin-top: 5px; padding: 7px; border: 0; border-radius: 7px; background: #3b3545; color: white; font-size: 12px; text-align: left; cursor: pointer; }
+        .call-participant-menu select { width: 100%; margin: 5px 0 8px; padding: 6px; border: 1px solid rgba(255,255,255,.2); border-radius: 7px; background: #2b2b32; color: white; font-size: 12px; }
+        .call-participant-menu .call-screen-setting-label { margin-top: 9px; font-weight: 700; }
         .call-share-label { display: none; position: absolute; top: 8px; left: 8px; z-index: 1; padding: 4px 7px; border-radius: 6px; background: rgba(0,0,0,.68); color: white; font-size: 11px; }
         .call-video-tile.is-sharing-screen .call-share-label { display: block; }
         .call-screen-view-btn { display: none; position: absolute; right: 8px; bottom: 8px; z-index: 2; padding: 7px 10px; border: 1px solid rgba(255,255,255,.32); border-radius: 7px; background: rgba(0,0,0,.72); color: white; font-size: 12px; font-weight: 700; cursor: pointer; }
@@ -746,7 +775,7 @@
         .call-screen-toolbar button:hover { background: #41414a; }
         .call-screen-zoom-value { min-width: 48px; text-align: center; font-size: 13px; font-weight: 700; }
         .call-screen-viewer:fullscreen { width: 100vw; height: 100vh; }
-        .call-audio-player { display: none; }
+        .call-audio-player, .call-share-audio-player { display: none; }
         .call-invite { position: fixed; z-index: 4500; right: 18px; bottom: 18px; width: min(360px, calc(100vw - 36px)); padding: 16px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-lg); animation: callInviteIn .28s ease-out; }
         .call-invite::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; border-radius: 16px 0 0 16px; background: var(--green); }
         .call-invite-head { display: flex; align-items: center; gap: 11px; }
@@ -949,10 +978,12 @@
             border-radius: 9999px;
             font-size: 14px;
             font-weight: 700;
-            cursor: pointer;
+            cursor: grab;
+            touch-action: none;
             box-shadow: 0 8px 24px rgba(37, 99, 235, 0.45);
             transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
+        .calc-launcher-btn:active { cursor: grabbing; }
         .calc-launcher-btn:hover {
             transform: translateY(-2px) scale(1.05);
             box-shadow: 0 12px 30px rgba(37, 99, 235, 0.55);
@@ -1216,9 +1247,6 @@
         <button class="nav-btn" onclick="openGroupsModal()" title="Groups">
             <svg viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
         </button>
-        <button class="nav-btn" onclick="navigatePersistentPage('profile.html')" title="My Profile Page">
-            <svg viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
-        </button>
         <button class="nav-btn" id="btnNavNotif" onclick="toggleAppPopover('notifPopover')" title="Notifications">
             <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
             <span class="nav-badge" id="notifBadge" style="display:none;" aria-live="polite">0</span>
@@ -1276,7 +1304,7 @@
             <div class="profile-menu-user" onclick="navigatePersistentPage('profile.html')">
                 <img class="user-pic" id="menuUserPic" src="" alt="User">
                 <div>
-                    <strong id="menuName" style="font-size:15px;display:block;">User Name</strong>
+                    <strong id="menuName" style="font-size:15px;display:block;">Guest</strong>
                     <span style="font-size:12.5px;color:var(--text-secondary);">View profile</span>
                 </div>
             </div>
@@ -1292,6 +1320,10 @@
             <button class="profile-menu-btn" onclick="openSavedModal()">
                 <svg viewBox="0 0 24 24"><path d="M17 3H7c-1.1 0-1.99.9-1.99 2L5 21l7-3 7 3V5c0-1.1-.9-2-2-2z"/></svg>
                 Saved Bookmarks
+            </button>
+            <button class="profile-menu-btn" onclick="navigatePersistentPage('settings.html')">
+                <svg viewBox="0 0 24 24"><path d="M19.14 12.94a7.49 7.49 0 000-1.88l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.61-.22l-2.39.96a7.28 7.28 0 00-1.63-.94l-.36-2.54A.49.49 0 0013.89 2h-3.78a.49.49 0 00-.49.42L9.26 4.96c-.59.23-1.14.55-1.63.94l-2.39-.96a.5.5 0 00-.61.22L2.71 8.48a.5.5 0 00.12.64l2.03 1.58a7.49 7.49 0 000 1.88l-2.03 1.58a.5.5 0 00-.12.64l1.92 3.32a.5.5 0 00.61.22l2.39-.96c.49.39 1.04.71 1.63.94l.36 2.54a.49.49 0 00.49.42h3.78a.49.49 0 00.49-.42l.36-2.54c.59-.23 1.14-.55 1.63-.94l2.39.96a.5.5 0 00.61-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"/></svg>
+                Settings
             </button>
             <button class="profile-menu-btn" onclick="toggleDarkMode()">
                 <svg viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
@@ -1315,12 +1347,11 @@
             <div class="profile-mini-cover" id="sideCover"></div>
             <div class="profile-mini-body">
                 <img class="profile-mini-avatar" id="sideAvatarPic" src="" alt="Profile" onclick="navigatePersistentPage('profile.html')">
-                <h3 id="sideName" onclick="navigatePersistentPage('profile.html')">User Name</h3>
-                <p id="sideBio">Welcome to Connectify!</p>
+                <h3 id="sideName" onclick="navigatePersistentPage('profile.html')">Guest</h3>
+                <p id="sideBio">Sign in to personalize your profile.</p>
                 <div class="profile-mini-stats">
                     <div onclick="navigatePersistentPage('profile.html')"><strong id="sidePostCount">0</strong><span>Posts</span></div>
                     <div onclick="openFriendsModal()"><strong id="sideFriendsCount">0</strong><span>Friends</span></div>
-                    <div onclick="navigatePersistentPage('profile.html')"><strong>312</strong><span>Photos</span></div>
                 </div>
             </div>
         </div>
@@ -1470,7 +1501,7 @@
         </div>
 
         <div style="text-align:center;padding:16px;font-size:12px;color:var(--text-secondary);line-height:1.5;">
-            Privacy · Terms · Cookies · Connectify © 2026<br>
+            Privacy · Terms · Cookies · Hive © 2026<br>
             Powered by HTML, CSS, JS & PHP Backend
         </div>
     </aside>
@@ -1501,6 +1532,18 @@
                 <input type="password" id="accountPassword" autocomplete="new-password" placeholder="At least 8 characters">
             </div>
             <p id="accountError" role="alert" style="color:var(--red);font-size:13px;min-height:18px;"></p>
+            <div id="accountOAuthOptions" hidden>
+                <div style="display:flex;align-items:center;gap:10px;margin:6px 0;color:var(--text-secondary);font-size:12px;">
+                    <span style="height:1px;flex:1;background:var(--border);"></span><span>or sign in with</span><span style="height:1px;flex:1;background:var(--border);"></span>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                    <button class="oauth-button" type="button" data-oauth-provider="apple" onclick="startOAuthSignIn('apple')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);font-weight:700;cursor:pointer;"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:currentColor;"><path d="M16.37 12.52c.02 2.22 1.95 2.96 1.97 2.97-.02.05-.31 1.07-1.02 2.12-.62.91-1.26 1.82-2.27 1.84-.99.02-1.31-.59-2.44-.59s-1.49.57-2.43.61c-.98.04-1.72-.99-2.34-1.9-1.27-1.85-2.24-5.22-.93-7.5.65-1.13 1.81-1.85 3.08-1.87.96-.02 1.87.65 2.46.65.59 0 1.69-.8 2.85-.68.48.02 1.84.2 2.71 1.52-.07.04-1.62.95-1.64 2.83ZM14.5 6.93c.51-.62.85-1.49.76-2.35-.74.03-1.64.5-2.17 1.12-.48.55-.9 1.43-.78 2.27.83.06 1.68-.42 2.19-1.04Z"/></svg>Apple</button>
+                    <button class="oauth-button" type="button" data-oauth-provider="x" onclick="startOAuthSignIn('x')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);font-weight:700;cursor:pointer;"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:currentColor;"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.36L5.6 22H2.48l7.25-8.29L1.8 2h6.4l4.43 6.77L18.9 2Zm-1.1 18h1.73L7.28 3.89H5.42L17.8 20Z"/></svg>X</button>
+                    <div class="oauth-button" id="googleSignInButton" data-oauth-provider="google" aria-label="Sign in with Google" style="flex:1;display:flex;align-items:center;justify-content:center;min-height:40px;border:1px solid var(--border);border-radius:9px;background:var(--card);"></div>
+                    <button class="oauth-button" type="button" data-oauth-provider="facebook" onclick="startOAuthSignIn('facebook')" style="flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:40px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);font-weight:700;cursor:pointer;"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px;fill:#1877f2;"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07c0 6.02 4.39 11 10.13 11.93v-8.43H7.08v-3.5h3.05V9.4c0-3.03 1.79-4.7 4.53-4.7 1.31 0 2.68.24 2.68.24v2.96h-1.51c-1.49 0-1.96.93-1.96 1.88v2.29h3.34l-.53 3.5h-2.81V24C19.61 23.07 24 18.09 24 12.07Z"/></svg>Facebook</button>
+                </div>
+                <small id="oauthAvailabilityNote" style="display:block;margin-top:7px;color:var(--text-secondary);font-size:11px;"></small>
+            </div>
         </div>
         <div class="modal-foot">
             <button class="btn-post" id="accountSubmitButton" onclick="submitAccountForm()">Create account</button>
@@ -1520,7 +1563,7 @@
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
                 <img class="user-pic" id="modalPostAvatar" src="" alt="User">
                 <div>
-                    <strong id="modalPostAuthor">User Name</strong>
+                    <strong id="modalPostAuthor">Guest</strong>
                     <div id="modalFeelingBadge" style="display:none;font-size:12px;color:var(--text-secondary);margin-top:2px;"></div>
                     <select id="postAudience" style="border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:12px;background:var(--input-bg);color:var(--text);margin-top:3px;">
                         <option>🌍 Public</option>
@@ -1613,7 +1656,7 @@
 <div class="modal-overlay" id="watchModal">
     <div class="modal-box" style="max-width:620px;">
         <div class="modal-head">
-            <h3>🎥 Connectify Video Feed</h3>
+            <h3>🎥 Hive Video Feed</h3>
             <button class="modal-close" onclick="closeModal('watchModal')">✕</button>
         </div>
         <div class="modal-body" style="padding:16px;">
@@ -1833,10 +1876,11 @@
 const persistentPageFrame = document.getElementById('persistentPageFrame');
 let accountInitializationComplete = false;
 let pendingPersistentFrameUrl = null;
+let pendingProfileNavigation = null;
 
 function isPersistentSitePage(url) {
     return url.origin === location.origin &&
-        ['index.html', 'profile.html', 'calculator.html'].includes(url.pathname.split('/').pop().toLowerCase());
+        ['index.html', 'profile.html', 'calculator.html', 'settings.html'].includes(url.pathname.split('/').pop().toLowerCase());
 }
 
 function applyPersistentPage(url) {
@@ -1873,6 +1917,20 @@ function applyPersistentPage(url) {
 function navigatePersistentPage(destination, replace = false) {
     const url = new URL(destination, location.href);
     if (!isPersistentSitePage(url)) return false;
+    if (url.pathname.split('/').pop().toLowerCase() === 'profile.html' && !accountInitializationComplete) {
+        pendingProfileNavigation = url.href;
+        return true;
+    }
+    if (url.pathname.split('/').pop().toLowerCase() === 'profile.html' &&
+        accountInitializationComplete && !currentAccount) {
+        closeAllPopovers();
+        const signupUrl = new URL('index.html?auth=1', location.href);
+        if (signupUrl.href !== location.href) {
+            history.pushState({ persistentPage: true }, '', `${signupUrl.pathname}${signupUrl.search}`);
+        }
+        applyPersistentPage(signupUrl);
+        return true;
+    }
     if (url.href !== location.href) {
         const method = replace ? 'replaceState' : 'pushState';
         history[method]({ persistentPage: true }, '', `${url.pathname}${url.search}${url.hash}`);
@@ -1883,11 +1941,29 @@ function navigatePersistentPage(destination, replace = false) {
 
 function handlePersistentHomeRoute(url) {
     const params = new URLSearchParams(url.search);
-    if (params.has('auth') && !currentAccount) openCreateUserModal();
+    if (params.has('oauth_error') && !currentAccount) {
+        accountMode = 'login';
+        updateAccountForm();
+        openModal('createUserModal');
+        document.getElementById('accountError').textContent = params.get('oauth_error');
+        history.replaceState({}, '', url.pathname);
+    } else if (params.has('auth') && !currentAccount) openCreateUserModal();
+    if (params.has('notifications')) toggleAppPopover('notifPopover');
     if (params.has('chat') && currentAccount) {
         openChat(params.get('chat'), { maximized: params.get('fullscreen') === '1' });
     }
 }
+
+window.addEventListener('message', event => {
+    if (event.origin !== location.origin || event.source !== persistentPageFrame.contentWindow) return;
+    if (event.data?.type !== 'hive-open-notifications') return;
+    const notificationsPopover = document.getElementById('notifPopover');
+    if (notificationsPopover.classList.contains('open')) {
+        renderNotificationsPopover();
+        return;
+    }
+    toggleAppPopover('notifPopover');
+});
 
 function handlePersistentPageLink(event) {
     const anchor = event.target?.closest?.('a[href]') || null;
@@ -1952,10 +2028,15 @@ const PROFILE_KEY = 'socialvibe_profile';
 const USERS_KEY = 'socialvibe_users';
 const SAVED_KEY = 'socialvibe_saved';
 const NOTIFS_KEY = 'socialvibe_notifs';
-const THEME_KEY = 'connectify_theme';
+const THEME_KEY = 'hive_theme';
 const ACCOUNT_API = 'php/account.php';
 const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80';
 let currentAccount = null;
+let accountNotificationPreferences = {
+    notify_push: false,
+    notify_reactions: true,
+    notify_calls: true
+};
 let databaseFriends = [];
 let databaseGroups = [];
 let currentNotifications = [];
@@ -1981,6 +2062,7 @@ async function accountApi(action, options = {}) {
     const response = await fetch(url, {
         method,
         credentials: 'same-origin',
+        cache: 'no-store',
         headers: method === 'POST' ? { 'Content-Type': 'application/json' } : {},
         body: method === 'POST' ? JSON.stringify(options.body || {}) : undefined
     });
@@ -1988,7 +2070,7 @@ async function accountApi(action, options = {}) {
     try {
         result = await response.json();
     } catch (error) {
-        throw new Error('Connectify could not reach its PHP account service. Run the site through PHP with MySQL enabled.');
+        throw new Error('Hive could not reach its PHP account service. Run the site through PHP with MySQL enabled.');
     }
     if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
     return result;
@@ -1999,6 +2081,7 @@ async function postsApi(endpoint, options = {}) {
     const response = await fetch(`php/${endpoint}.php${options.query || ''}`, {
         method,
         credentials: 'same-origin',
+        cache: 'no-store',
         headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
         body: method === 'GET' ? undefined : JSON.stringify(options.body || {})
     });
@@ -2006,7 +2089,7 @@ async function postsApi(endpoint, options = {}) {
     try {
         result = await response.json();
     } catch (error) {
-        throw new Error('Connectify could not read the response from its PHP service.');
+        throw new Error('Hive could not read the response from its PHP service.');
     }
     if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
     return result;
@@ -2056,7 +2139,7 @@ function toMember(user) {
         id: String(user.id),
         username: user.username,
         name: user.display_name,
-        role: user.work || 'Connectify member',
+        role: user.work || 'Hive member',
         avatar: user.avatar || DEFAULT_AVATAR,
         bio: user.bio || '',
         location: user.location || ''
@@ -2157,13 +2240,13 @@ const DEFAULT_MEMBERS = [
 
 // Current User Profile
 const DEFAULT_ME = {
-    name: "User Name",
-    bio: "Full-Stack Web Developer & Designer 🚀",
+    name: "Guest",
+    bio: "",
     avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
-    work: "Tech Solutions Inc.",
-    education: "Cairo University",
-    location: "Cairo, Egypt",
-    relationship: "Single"
+    work: "",
+    education: "",
+    location: "",
+    relationship: ""
 };
 
 // Default Feed Posts
@@ -2310,12 +2393,37 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     window.addEventListener('pagehide', markPresenceInactiveOnExit);
     document.addEventListener('contextmenu', showMessageMenu);
+    document.addEventListener('pointerdown', closeEmojiPickersOnOutsidePointer);
     document.addEventListener('click', closeTransientPopupsOnOutsideClick);
+    document.addEventListener('visibilitychange', syncCallAudioForVisibility);
 });
+
+function syncCallAudioForVisibility() {
+    if (!activeCallId) return;
+    if (document.hidden) {
+        [...callAudioMeters.keys()].forEach(peerId => {
+            stopCallAudioMeter(peerId);
+            applyCallAudioControls(peerId);
+        });
+        [...callScreenAudioNodes.keys()].forEach(stopCallScreenAudio);
+        return;
+    }
+    callRemoteStreams.forEach((stream, peerId) => startCallAudioMeter(peerId, stream, false));
+    callRemoteScreenAudioStreams.forEach((stream, peerId) => startCallScreenAudio(peerId, stream));
+}
+
+function closeEmojiPickersOnOutsidePointer(event) {
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('.emoji-picker-panel') ||
+        target.closest('.message-more-reactions') || target.closest('.post-more-reactions')) return;
+    document.querySelectorAll('.emoji-picker-panel').forEach(picker => picker.remove());
+}
 
 function closeTransientPopupsOnOutsideClick(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+
+    if (target.closest('#profilePopover')) closeAllPopovers();
 
     const messageMenu = document.getElementById('messageContextMenu');
     if (messageMenu && !messageMenu.contains(target)) messageMenu.remove();
@@ -2325,12 +2433,9 @@ function closeTransientPopupsOnOutsideClick(event) {
         document.querySelectorAll('.emoji-picker-panel').forEach(picker => picker.remove());
     }
 
-    Object.entries(activeChats).forEach(([chatId]) => {
-        const chatBox = document.getElementById(`chatBox-${chatId}`);
-        if (chatBox && !chatBox.contains(target)) closeChat(chatId);
-    });
-
-    if (!target.closest('.popover') && !target.closest('[onclick*="toggleAppPopover"]')) {
+    const clickedPopoverAction = target.closest('.popover button, .popover a, .popover [role="menuitem"]');
+    if ((!target.closest('.popover') || clickedPopoverAction) &&
+        !target.closest('[onclick*="toggleAppPopover"]')) {
         closeAllPopovers();
     }
     if (!target.closest('.post-menu-trigger') && !target.closest('.post-dropdown')) {
@@ -2348,10 +2453,8 @@ function closeTransientPopupsOnOutsideClick(event) {
     }
 
     document.querySelectorAll('.call-participant-menu:not([hidden])').forEach(menu => {
-        if (!menu.parentElement?.contains(target)) {
-            menu.hidden = true;
-            menu.parentElement?.querySelector('[aria-expanded="true"]')?.setAttribute('aria-expanded', 'false');
-        }
+        if (target.closest('.call-participant-menu') || target.closest('.call-participant-options')) return;
+        closeCallParticipantMenu(menu);
     });
 
     document.querySelectorAll('.modal-overlay.active').forEach(overlay => {
@@ -2375,7 +2478,16 @@ async function initializeAccount() {
         const result = await accountApi('me');
         currentAccount = result.user;
         if (currentAccount) {
-            const profile = getProfile();
+            try {
+                const settings = await accountApi('settings');
+                accountNotificationPreferences = settings.preferences || accountNotificationPreferences;
+            } catch (error) {
+                console.warn('Could not load notification preferences:', error);
+            }
+            const cachedProfile = getProfile();
+            const profile = Number(cachedProfile.userId) === Number(currentAccount.id)
+                ? cachedProfile
+                : { ...DEFAULT_ME };
             profile.name = currentAccount.display_name;
             profile.username = currentAccount.username;
             profile.userId = currentAccount.id;
@@ -2393,11 +2505,13 @@ async function initializeAccount() {
             databaseFriends = [];
             databaseGroups = [];
             localStorage.removeItem(USERS_KEY);
+            localStorage.removeItem(PROFILE_KEY);
         }
     } catch (error) {
         currentAccount = null;
         databaseFriends = [];
         localStorage.removeItem(USERS_KEY);
+        localStorage.removeItem(PROFILE_KEY);
         toast(error.message);
     }
     try {
@@ -2415,6 +2529,7 @@ async function initializeAccount() {
     renderMessagesPopover();
     updateBadges();
     if (currentAccount) {
+        connectRealtimeSocket();
         if (notificationPoller) clearInterval(notificationPoller);
         notificationPoller = setInterval(refreshNotifications, 4000);
         if (callPoller) clearInterval(callPoller);
@@ -2431,18 +2546,25 @@ async function initializeAccount() {
             syncPresenceActivity();
             refreshPresence();
         }, PRESENCE_POLL_INTERVAL);
+    } else {
+        disconnectRealtimeSocket();
     }
     accountInitializationComplete = true;
     handlePersistentHomeRoute(new URL(location.href));
+    if (pendingProfileNavigation) {
+        const destination = pendingProfileNavigation;
+        pendingProfileNavigation = null;
+        navigatePersistentPage(destination);
+    }
 }
 
 function getPresenceClientId() {
     if (presenceClientId) return presenceClientId;
     try {
-        presenceClientId = sessionStorage.getItem('connectify_presence_client');
+        presenceClientId = sessionStorage.getItem('hive_presence_client');
         if (!presenceClientId) {
             presenceClientId = crypto.randomUUID();
-            sessionStorage.setItem('connectify_presence_client', presenceClientId);
+            sessionStorage.setItem('hive_presence_client', presenceClientId);
         }
     } catch (error) {
         presenceClientId = crypto.randomUUID();
@@ -2541,15 +2663,22 @@ async function refreshFeedInBackground() {
 }
 
 function updateProfileUI() {
-    const p = getProfile();
+    const p = currentAccount
+        ? getProfile()
+        : { ...DEFAULT_ME, name: 'Guest', bio: 'Sign in to personalize your profile.', avatar: '' };
     const myPosts = getPosts().filter(x => x.author === p.name || x.isOwn);
     const members = getAllMembers();
+    document.body.classList.toggle('guest-visitor', !currentAccount);
     applyHomeProfileEffect(currentAccount?.profile_effect || p.profile_effect);
 
     ['navAvatarPic', 'sideAvatarPic', 'feedAvatarPic', 'modalPostAvatar', 'menuUserPic', 'liveStreamUserPic'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.src = p.avatar;
+        if (el) {
+            el.src = p.avatar || '';
+            el.hidden = !currentAccount;
+        }
     });
+    document.getElementById('navProfileEffectWrap').hidden = !currentAccount;
 
     const sideCover = document.getElementById('sideCover');
     if (sideCover) {
@@ -2562,7 +2691,7 @@ function updateProfileUI() {
     const sideName = document.getElementById('sideName');
     if (sideName) sideName.textContent = p.name;
     const sideBio = document.getElementById('sideBio');
-    if (sideBio) sideBio.textContent = p.bio || 'Welcome to Connectify!';
+    if (sideBio) sideBio.textContent = p.bio || 'Sign in to personalize your profile.';
     const modalAuthor = document.getElementById('modalPostAuthor');
     if (modalAuthor) modalAuthor.textContent = p.name;
     const menuName = document.getElementById('menuName');
@@ -2649,6 +2778,10 @@ function renderContacts() {
 const activeChats = {};
 const chatPollers = {};
 const chatRefreshInFlight = {};
+const chatRefreshPending = new Set();
+let realtimeSocket = null;
+let realtimeReconnectTimer = null;
+let reactionPermissionPrompted = false;
 const chatTypingTimers = {};
 const chatTypingLastSent = {};
 const voiceRecordings = {};
@@ -2824,6 +2957,7 @@ async function openConversation(conversation) {
         </div>
     `;
     document.getElementById('chatDock').appendChild(chatDiv);
+    setupChatWindowDragging(chatDiv, chatDiv.querySelector('.chat-header'));
     syncChatCallButtons(conversation);
     await renderNotificationsPopover();
     const messages = document.getElementById(`msgs-${conversation.chatId}`);
@@ -2879,6 +3013,7 @@ function renderMessageReactions(message, chatId) {
         <button type="button" class="message-reaction ${item.reacted_by_me ? 'reacted' : ''}"
             data-reaction="${item.reaction}" data-reacted="${item.reacted_by_me ? 'true' : 'false'}"
             onclick="toggleChatReaction('${escapeHtml(chatId)}', ${Number(message.id)}, '${item.reaction}')"
+            title="${escapeHtml((item.users || []).map(user => user.username ? `@${user.username}` : user.name).join(', ') || 'React to this message')}"
             aria-label="${REACTION_LABELS[item.reaction]} ${Number(item.count)}">
             <span>${REACTION_EMOJIS[item.reaction]}</span><span>${Number(item.count)}</span>
         </button>
@@ -2969,7 +3104,11 @@ function syncChatMessages(container, messages, isGroup, chatId) {
 
 async function refreshChatMessages(chatId) {
     const conversation = activeChats[chatId];
-    if (chatRefreshInFlight[chatId] || !conversation) return;
+    if (!conversation) return;
+    if (chatRefreshInFlight[chatId]) {
+        chatRefreshPending.add(chatId);
+        return;
+    }
     chatRefreshInFlight[chatId] = true;
     try {
         const query = conversation.type === 'group'
@@ -3000,6 +3139,9 @@ async function refreshChatMessages(chatId) {
         toast(error.message);
     } finally {
         delete chatRefreshInFlight[chatId];
+        if (chatRefreshPending.delete(chatId) && activeChats[chatId]) {
+            refreshChatMessages(chatId);
+        }
     }
 }
 
@@ -3065,6 +3207,7 @@ function replyToMessage(chatId, messageId) {
 function showMessageMenu(event) {
     const message = event.target.closest('.msg[data-message-id]');
     if (!message) return;
+    requestReactionNotifications();
     event.preventDefault();
     document.getElementById('messageContextMenu')?.remove();
     const chatId = message.dataset.chatId;
@@ -3126,6 +3269,7 @@ function showMessageMenu(event) {
 }
 
 function openFullEmojiPicker(anchor, onSelect, pickerClass = '') {
+    requestReactionNotifications();
     document.querySelectorAll('.emoji-picker-panel').forEach(picker => picker.remove());
     const picker = document.createElement('div');
     picker.className = `emoji-picker-panel ${pickerClass}`.trim();
@@ -3150,6 +3294,80 @@ function openFullEmojiPicker(anchor, onSelect, pickerClass = '') {
     const pickerRect = picker.getBoundingClientRect();
     picker.style.left = `${Math.max(8, Math.min(anchorRect.left, window.innerWidth - pickerRect.width - 8))}px`;
     picker.style.top = `${Math.max(8, Math.min(anchorRect.top - pickerRect.height - 8, window.innerHeight - pickerRect.height - 8))}px`;
+}
+
+function requestReactionNotifications() {
+    if (!accountNotificationPreferences.notify_push || reactionPermissionPrompted ||
+        typeof Notification === 'undefined' || Notification.permission !== 'default') return;
+    reactionPermissionPrompted = true;
+    Notification.requestPermission().catch(error => {
+        console.warn('Reaction notifications could not be enabled:', error);
+    });
+}
+
+function connectRealtimeSocket() {
+    if (!currentAccount || !window.WebSocket || realtimeSocket?.readyState === WebSocket.CONNECTING ||
+        realtimeSocket?.readyState === WebSocket.OPEN) return;
+    if (realtimeReconnectTimer) {
+        clearTimeout(realtimeReconnectTimer);
+        realtimeReconnectTimer = null;
+    }
+    const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const port = Number(window.HIVE_WEBSOCKET_PORT) || 8081;
+    const socket = new WebSocket(`${scheme}//${location.hostname}:${port}/`);
+    realtimeSocket = socket;
+    socket.addEventListener('message', event => {
+        try {
+            handleRealtimeEvent(JSON.parse(event.data));
+        } catch (error) {
+            console.warn('A real-time update could not be read:', error);
+        }
+    });
+    socket.addEventListener('close', () => {
+        if (realtimeSocket !== socket) return;
+        realtimeSocket = null;
+        if (currentAccount) realtimeReconnectTimer = setTimeout(connectRealtimeSocket, 5000);
+    });
+    socket.addEventListener('error', () => socket.close());
+}
+
+function disconnectRealtimeSocket() {
+    if (realtimeReconnectTimer) {
+        clearTimeout(realtimeReconnectTimer);
+        realtimeReconnectTimer = null;
+    }
+    const socket = realtimeSocket;
+    realtimeSocket = null;
+    if (socket && socket.readyState < WebSocket.CLOSING) socket.close();
+}
+
+function handleRealtimeEvent(event) {
+    const data = event?.data;
+    if (!currentAccount || !data || !['message_reaction', 'message_deleted', 'message_updated'].includes(event.type)) return;
+    const chatId = String(data.chat_id || '');
+    if (chatId && activeChats[chatId]) refreshChatMessages(chatId);
+    if (event.type !== 'message_reaction' || !data.reaction ||
+        Number(data.author_id) !== Number(currentAccount.id) ||
+        Number(data.actor_id) === Number(currentAccount.id) ||
+        !accountNotificationPreferences.notify_push ||
+        !accountNotificationPreferences.notify_reactions ||
+        !document.hidden || typeof Notification === 'undefined' ||
+        Notification.permission !== 'granted') return;
+    try {
+        const notification = new Notification(`${data.actor_name || 'Someone'} reacted to your message`, {
+            body: `${REACTION_EMOJIS[data.reaction] || ''} ${REACTION_LABELS[data.reaction] || 'Reaction'}`,
+            tag: `hive-reaction-${Number(data.message_id)}`,
+            icon: currentAccount.avatar || DEFAULT_AVATAR
+        });
+        notification.onclick = () => {
+            window.focus();
+            if (chatId.startsWith('group_')) openGroupChat(Number(chatId.slice(6)));
+            else if (chatId.startsWith('user_')) openChat(chatId.slice(5));
+            notification.close();
+        };
+    } catch (error) {
+        console.warn('A reaction browser notification could not be displayed:', error);
+    }
 }
 
 async function toggleChatReaction(chatId, messageId, reaction) {
@@ -3291,6 +3509,7 @@ function closeChat(chatId) {
     clearChatReply(chatId);
     delete chatTypingTimers[chatId];
     delete chatTypingLastSent[chatId];
+    chatRefreshPending.delete(chatId);
     if (voiceRecordings[chatId]) voiceRecordings[chatId].stop();
     if (chatPollers[chatId]) clearInterval(chatPollers[chatId]);
     delete chatPollers[chatId];
@@ -3315,18 +3534,60 @@ function toggleChatMaximize(chatId) {
     setChatMaximized(chatId, !activeChats[chatId]?.maximized);
 }
 
+function setupChatWindowDragging(chat, handle) {
+    if (!chat || !handle) return;
+    let drag = null;
+    handle.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || event.target.closest('button, a, input') || chat.classList.contains('is-maximized')) return;
+        const rect = chat.getBoundingClientRect();
+        drag = { pointerId: event.pointerId, offsetX: event.clientX - rect.left, offsetY: event.clientY - rect.top };
+        chat.classList.add('is-dragging');
+        chat.style.position = 'fixed';
+        chat.style.left = `${rect.left}px`;
+        chat.style.top = `${rect.top}px`;
+        chat.style.right = 'auto';
+        chat.style.bottom = 'auto';
+        handle.setPointerCapture(event.pointerId);
+        event.preventDefault();
+    });
+    handle.addEventListener('pointermove', event => {
+        if (!drag || drag.pointerId !== event.pointerId) return;
+        const maxLeft = Math.max(0, window.innerWidth - chat.offsetWidth);
+        const maxTop = Math.max(0, window.innerHeight - chat.offsetHeight);
+        chat.style.left = `${Math.min(maxLeft, Math.max(0, event.clientX - drag.offsetX))}px`;
+        chat.style.top = `${Math.min(maxTop, Math.max(0, event.clientY - drag.offsetY))}px`;
+    });
+    const finishDrag = event => {
+        if (drag?.pointerId === event.pointerId) {
+            drag = null;
+            chat.classList.remove('is-dragging');
+        }
+    };
+    handle.addEventListener('pointerup', finishDrag);
+    handle.addEventListener('pointercancel', finishDrag);
+}
+
 let callPoller = null;
 let callPollInFlight = false;
 let callSignalCursor = 0;
+const CALL_MAX_PARTICIPANTS = 8;
 let activeCallId = null;
 let activeCallInfo = null;
 let localCallStream = null;
 const callPeerConnections = new Map();
 const callRemoteStreams = new Map();
+const callRemoteScreenStreams = new Map();
 const callPendingCandidates = new Map();
 const callOfferSent = new Set();
+const callVideoTransceivers = new Map();
+const callNegotiationState = new Map();
 const callAudioMeters = new Map();
 const callAudioControls = new Map();
+const callRemoteScreenAudioStreams = new Map();
+const callScreenAudioNodes = new Map();
+const callScreenAudioTransceivers = new Map();
+let callAudioMixCompressor = null;
+let callAudioMixGain = null;
 const activeCallsByChat = new Map();
 const ringingCallIds = new Set();
 const callNotifications = new Map();
@@ -3335,6 +3596,12 @@ let ringtoneInterval = null;
 let screenShareStream = null;
 let callScreenZoom = 1;
 let callNoiseSuppressionEnabled = true;
+const screenResolutionPresets = {
+    '480p': { width: 854, height: 480 },
+    '720p': { width: 1280, height: 720 },
+    '1080p': { width: 1920, height: 1080 }
+};
+const screenShareSettings = new Map();
 
 function getCallAudioConstraints(mediaType) {
     const supported = navigator.mediaDevices.getSupportedConstraints?.() || {};
@@ -3392,8 +3659,11 @@ function syncChatCallButtons(conversation) {
     buttons.forEach(button => {
         const mediaType = button.dataset.mediaType || 'audio';
         const isJoin = Boolean(call);
+        const alreadyInThisCall = isJoin && String(call.id) === String(activeCallId);
+        button.hidden = alreadyInThisCall || (isJoin && mediaType === 'video');
+        if (button.hidden) return;
         button.title = isJoin
-            ? `Join ${mediaType === 'video' ? 'video' : 'voice'} call`
+            ? 'Join voice call'
             : `Start ${mediaType === 'video' ? 'video' : 'voice'} call`;
         button.setAttribute('aria-label', button.title);
         button.classList.toggle('is-join-call', isJoin);
@@ -3466,13 +3736,14 @@ function notifyIncomingCall(call) {
     const id = String(call.id);
     ringingCallIds.add(id);
     startCallRingtone();
-    if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && !callNotifications.has(id)) {
+    if (accountNotificationPreferences.notify_push && accountNotificationPreferences.notify_calls &&
+        typeof Notification !== 'undefined' && Notification.permission === 'granted' && !callNotifications.has(id)) {
         const title = call.call_type === 'group'
             ? `Incoming group call: ${call.group_name}`
             : 'Incoming call';
         const notification = new Notification(title, {
             body: `${call.starter_name} is calling you · ${call.media_type === 'video' ? 'Video' : 'Voice'} call`,
-            tag: `connectify-call-${id}`,
+            tag: `hive-call-${id}`,
             icon: call.starter_avatar || DEFAULT_AVATAR,
             requireInteraction: true
         });
@@ -3572,8 +3843,14 @@ async function acceptIncomingCall(callId) {
         const call = (calls.calls || []).find(item => String(item.id) === callId);
         if (!call) throw new Error('This call has ended.');
         if (String(activeCallId) === callId) return;
+        const participant = (call.participants || []).find(item => Number(item.id) === Number(currentAccount.id));
+        const joinedCount = (call.participants || []).filter(item => item.status === 'joined').length;
+        if (!participant) throw new Error('You were not invited to this call.');
+        if (participant.status !== 'joined' && joinedCount >= CALL_MAX_PARTICIPANTS) {
+            throw new Error(`This call is full (maximum ${CALL_MAX_PARTICIPANTS} participants).`);
+        }
         if (activeCallId && !await leaveActiveCall()) return;
-        localCallStream = await navigator.mediaDevices.getUserMedia(getCallAudioConstraints(call.media_type));
+        localCallStream = await navigator.mediaDevices.getUserMedia(getCallAudioConstraints('audio'));
         const noiseSuppression = localCallStream.getAudioTracks()[0]?.getSettings?.().noiseSuppression;
         if (typeof noiseSuppression === 'boolean') callNoiseSuppressionEnabled = noiseSuppression;
         await chatApi('calls.php', {
@@ -3624,6 +3901,15 @@ async function pollCalls() {
                 dismissCallInvite(call.id);
             }
             if (String(call.id) === String(activeCallId)) {
+                const previouslyJoined = new Set((activeCallInfo?.participants || [])
+                    .filter(participant => participant.status === 'joined')
+                    .map(participant => Number(participant.id)));
+                const someoneNewJoined = (call.participants || []).some(participant =>
+                    Number(participant.id) !== Number(currentAccount.id) &&
+                    participant.status === 'joined' &&
+                    !previouslyJoined.has(Number(participant.id))
+                );
+                if (someoneNewJoined) playCallJoinChime();
                 activeCallInfo = call;
                 renderActiveCall();
                 reconcileCallPeers(call);
@@ -3648,6 +3934,12 @@ async function pollCalls() {
     } finally {
         callPollInFlight = false;
     }
+}
+
+function playCallJoinChime() {
+    if (!ringtoneAudioContext || ringtoneAudioContext.state !== 'running') return;
+    playRingtoneTone(523, 0);
+    playRingtoneTone(659, 0.13);
 }
 
 function renderCallInvite(call) {
@@ -3721,19 +4013,20 @@ function renderActiveCall() {
                 <button type="button" onclick="toggleCallMicrophone()" class="btn-post">Mute microphone</button>
                 <button type="button" onclick="toggleCallNoiseSuppression()" class="btn-post call-noise-control" aria-pressed="${callNoiseSuppressionEnabled}">Noise suppression: ${callNoiseSuppressionEnabled ? 'On' : 'Off'}</button>
                 <button type="button" onclick="toggleCallScreenShare()" class="btn-post">Share screen</button>
-                ${activeCallInfo.media_type === 'video' ? '<button type="button" onclick="toggleCallCamera()" class="btn-post">Turn camera off</button>' : ''}
+                ${localCallStream.getVideoTracks().length ? '<button type="button" onclick="toggleCallCamera()" class="btn-post">Turn camera off</button>' : ''}
                 <button type="button" onclick="leaveActiveCall()" class="btn-post" style="background:#ef4444;">Leave call</button>
             </div>
         `;
         overlay.appendChild(panel);
         document.body.appendChild(overlay);
+        document.body.classList.add('call-overlay-open');
         setupCallWindowDragging(panel, panel.querySelector('.call-panel-header'));
         const localTile = makeCallTile({
             id: Number(currentAccount.id),
             name: 'You',
             avatar: currentAccount.avatar || '',
             is_muted: false
-        }, screenShareStream || localCallStream, true, activeCallInfo.media_type);
+        }, localCallStream, true, activeCallInfo.media_type);
         localTile.id = 'callTile-local';
         document.getElementById('callVideoGrid').appendChild(localTile);
     }
@@ -3741,7 +4034,7 @@ function renderActiveCall() {
     if (title) {
         title.textContent = activeCallInfo.group_name
             ? `Group call · ${activeCallInfo.group_name}`
-            : `Call · ${activeCallInfo.starter_name || 'Connectify member'}`;
+            : `Call · ${activeCallInfo.starter_name || 'Hive member'}`;
     }
     const status = document.getElementById('callStatus');
     if (status) status.textContent = callStatusText(activeCallInfo);
@@ -3756,7 +4049,7 @@ function renderActiveCall() {
             activeCallInfo.media_type
         );
         if (tile) tile.classList.toggle('is-waiting', participant.status !== 'joined');
-        if (tile) tile.classList.toggle('is-sharing-screen', Boolean(participant.is_sharing_screen));
+        if (tile) tile.classList.toggle('is-sharing-screen', Boolean(participant.is_sharing_screen || callRemoteScreenStreams.has(Number(participant.id))));
     });
     const visibleParticipantIds = new Set((activeCallInfo.participants || [])
         .filter(participant => ['joined', 'ringing'].includes(participant.status))
@@ -3769,7 +4062,7 @@ function renderActiveCall() {
         name: 'You',
         avatar: currentAccount.avatar || '',
         is_muted: Boolean(activeCallInfo.my_is_muted)
-    }, screenShareStream || localCallStream, true, activeCallInfo.media_type);
+    }, localCallStream, true, activeCallInfo.media_type);
     document.getElementById('callTile-local')?.classList.toggle('is-sharing-screen', Boolean(screenShareStream));
     const minimizeButton = overlay?.querySelector('.call-window-controls button[aria-label="Minimize call window"]');
     const restoreButton = overlay?.querySelector('.call-window-controls button[aria-label="Restore call window"]');
@@ -3788,6 +4081,7 @@ function setCallWindowMinimized(minimized) {
     const panel = overlay?.querySelector('.call-panel');
     if (!overlay || !panel) return;
     overlay.classList.toggle('is-minimized', minimized);
+    document.body.classList.toggle('call-overlay-open', !minimized);
     document.body.classList.toggle('call-window-replaced', minimized);
     const minimizeButton = overlay.querySelector('.call-window-controls button[aria-label="Minimize call window"]');
     const restoreButton = overlay.querySelector('.call-window-controls button[aria-label="Restore call window"]');
@@ -3845,7 +4139,7 @@ function setupCallWindowDragging(panel, handle) {
 
 function openCallScreenViewer(peerId) {
     const local = Number(peerId) === Number(currentAccount?.id);
-    const stream = local ? screenShareStream : callRemoteStreams.get(Number(peerId));
+    const stream = local ? screenShareStream : callRemoteScreenStreams.get(Number(peerId));
     const videoTrack = stream?.getVideoTracks().find(track => track.readyState === 'live');
     if (!videoTrack) {
         toast('The shared screen is not available yet.');
@@ -3925,7 +4219,8 @@ document.addEventListener('keydown', event => {
 
 function callStatusText(call) {
     const joined = (call.participants || []).filter(participant => participant.status === 'joined').length;
-    return `${joined} joined · waiting for others to join`;
+    const waiting = (call.participants || []).some(participant => participant.status === 'ringing');
+    return `${joined}/${CALL_MAX_PARTICIPANTS} joined${joined >= CALL_MAX_PARTICIPANTS ? ' · call is full' : waiting ? ' · waiting for others to join' : ''}`;
 }
 
 function makeCallTile(participant, stream, isLocal, mediaType) {
@@ -3943,16 +4238,30 @@ function makeCallTile(participant, stream, isLocal, mediaType) {
     } else {
         avatar.appendChild(makeCallAvatarInitial(participant.name));
     }
-    const player = document.createElement('video');
-    player.autoplay = true;
-    player.playsInline = true;
-    player.muted = true;
-    player.srcObject = stream || null;
+    const cameraPlayer = document.createElement('video');
+    cameraPlayer.className = 'call-camera-video';
+    cameraPlayer.autoplay = true;
+    cameraPlayer.playsInline = true;
+    cameraPlayer.muted = true;
+    cameraPlayer.srcObject = isLocal ? localCallStream : stream || null;
+    const screenPlayer = document.createElement('video');
+    screenPlayer.className = 'call-screen-video';
+    screenPlayer.autoplay = true;
+    screenPlayer.playsInline = true;
+    screenPlayer.muted = true;
+    screenPlayer.srcObject = isLocal ? screenShareStream : callRemoteScreenStreams.get(Number(participant.id)) || null;
     const audio = document.createElement('audio');
     audio.className = 'call-audio-player';
     audio.autoplay = true;
+    audio.playsInline = true;
     audio.muted = false;
     audio.srcObject = !isLocal && stream ? stream : null;
+    const screenAudio = document.createElement('audio');
+    screenAudio.className = 'call-share-audio-player';
+    screenAudio.autoplay = true;
+    screenAudio.playsInline = true;
+    screenAudio.muted = false;
+    screenAudio.srcObject = !isLocal ? callRemoteScreenAudioStreams.get(Number(participant.id)) || null : null;
     const label = document.createElement('span');
     label.className = 'call-video-label';
     const name = document.createElement('span');
@@ -3977,16 +4286,16 @@ function makeCallTile(participant, stream, isLocal, mediaType) {
         event.stopPropagation();
         openCallScreenViewer(isLocal ? Number(currentAccount.id) : Number(participant.id));
     });
-    tile.append(avatar, player, audio, shareLabel, label, screenViewButton);
+    tile.append(avatar, cameraPlayer, screenPlayer, audio, screenAudio, shareLabel, label, screenViewButton);
     if (participant.is_muted) tile.classList.add('is-muted');
     if (participant.is_sharing_screen) tile.classList.add('is-sharing-screen');
     if (!isLocal && participant.status !== 'joined') tile.classList.add('is-waiting');
-    if (!isLocal) addCallParticipantOptions(tile, participant);
+    addCallParticipantOptions(tile, participant, isLocal);
     syncCallTileVideo(tile, stream, isLocal, participant);
     return tile;
 }
 
-function addCallParticipantOptions(tile, participant) {
+function addCallParticipantOptions(tile, participant, isLocal = false) {
     const container = document.createElement('div');
     container.className = 'call-participant-options';
     const trigger = document.createElement('button');
@@ -3997,69 +4306,200 @@ function addCallParticipantOptions(tile, participant) {
     trigger.setAttribute('aria-expanded', 'false');
     trigger.addEventListener('click', event => {
         event.stopPropagation();
-        const menu = container.querySelector('.call-participant-menu');
-        menu.hidden = !menu.hidden;
-        trigger.setAttribute('aria-expanded', String(!menu.hidden));
+        const menu = container.querySelector('.call-participant-menu') || container._callParticipantMenu;
+        if (!menu.hidden) {
+            closeCallParticipantMenu(menu);
+            return;
+        }
+        menu._callParticipantContainer = container;
+        menu._callParticipantTrigger = trigger;
+        menu.classList.add('is-floating');
+        document.body.appendChild(menu);
+        menu.hidden = false;
+        positionCallParticipantMenu(menu, trigger);
+        trigger.setAttribute('aria-expanded', 'true');
     });
     const menu = document.createElement('div');
     menu.className = 'call-participant-menu';
     menu.hidden = true;
-    const volumeLabel = document.createElement('label');
-    volumeLabel.textContent = 'Volume';
-    const volume = document.createElement('input');
-    volume.type = 'range';
-    volume.min = '0';
-    volume.max = '200';
-    volume.step = '10';
-    volume.value = String(Math.round((callAudioControls.get(Number(participant.id))?.volume ?? 1) * 100));
-    volume.setAttribute('aria-label', `Volume for ${participant.name || 'participant'}`);
-    volume.addEventListener('input', () => {
+    container._callParticipantMenu = menu;
+    menu.addEventListener('wheel', event => event.stopPropagation(), { passive: true });
+    menu.addEventListener('touchmove', event => event.stopPropagation(), { passive: true });
+    const controls = getCallAudioControls(Number(participant.id));
+    const voiceLabel = document.createElement('label');
+    voiceLabel.textContent = 'Voice volume';
+    const voiceVolume = document.createElement('input');
+    voiceVolume.className = 'call-voice-volume';
+    voiceVolume.type = 'range';
+    voiceVolume.min = '0';
+    voiceVolume.max = '200';
+    voiceVolume.step = '5';
+    voiceVolume.value = String(Math.round(controls.voiceVolume * 100));
+    voiceVolume.setAttribute('aria-label', `Voice volume for ${participant.name || 'participant'}`);
+    voiceVolume.addEventListener('input', () => {
         const controls = getCallAudioControls(Number(participant.id));
-        controls.volume = Number(volume.value) / 100;
+        controls.voiceVolume = Number(voiceVolume.value) / 100;
         applyCallAudioControls(Number(participant.id));
     });
-    const mute = document.createElement('button');
-    mute.type = 'button';
-    mute.addEventListener('click', () => {
+    const screenLabel = document.createElement('label');
+    screenLabel.textContent = 'Shared-screen volume';
+    const screenVolume = document.createElement('input');
+    screenVolume.className = 'call-screen-volume';
+    screenVolume.type = 'range';
+    screenVolume.min = '0';
+    screenVolume.max = '200';
+    screenVolume.step = '5';
+    screenVolume.value = String(Math.round(controls.screenVolume * 100));
+    screenVolume.setAttribute('aria-label', `Shared-screen volume for ${participant.name || 'participant'}`);
+    screenVolume.addEventListener('input', () => {
         const controls = getCallAudioControls(Number(participant.id));
-        controls.muted = !controls.muted;
+        controls.screenVolume = Number(screenVolume.value) / 100;
+        applyCallAudioControls(Number(participant.id));
+    });
+    const voiceMute = document.createElement('button');
+    voiceMute.className = 'call-voice-mute';
+    voiceMute.type = 'button';
+    voiceMute.addEventListener('click', () => {
+        const controls = getCallAudioControls(Number(participant.id));
+        controls.voiceMuted = !controls.voiceMuted;
         applyCallAudioControls(Number(participant.id));
         updateCallParticipantOptions(tile, participant);
     });
-    menu.append(volumeLabel, volume, mute);
+    const screenMute = document.createElement('button');
+    screenMute.className = 'call-screen-mute';
+    screenMute.type = 'button';
+    screenMute.addEventListener('click', () => {
+        const controls = getCallAudioControls(Number(participant.id));
+        controls.screenMuted = !controls.screenMuted;
+        applyCallAudioControls(Number(participant.id));
+        updateCallParticipantOptions(tile, participant);
+    });
+    const screenSettingsLabel = document.createElement('label');
+    screenSettingsLabel.className = 'call-screen-setting-label';
+    screenSettingsLabel.textContent = 'Screen resolution';
+    const resolution = document.createElement('select');
+    resolution.className = 'call-screen-resolution';
+    resolution.setAttribute('aria-label', `Screen resolution for ${participant.name || 'participant'}`);
+    Object.keys(screenResolutionPresets).forEach(value => resolution.add(new Option(value, value)));
+    resolution.addEventListener('change', () => {
+        const settings = getScreenShareSettings(Number(participant.id));
+        settings.resolution = resolution.value;
+        applyScreenShareSettings(Number(participant.id), settings, isLocal);
+    });
+    const frameLabel = document.createElement('label');
+    frameLabel.className = 'call-screen-setting-label';
+    frameLabel.textContent = 'Screen frames per second';
+    const frameRate = document.createElement('select');
+    frameRate.className = 'call-screen-frame-rate';
+    frameRate.setAttribute('aria-label', `Screen frame rate for ${participant.name || 'participant'}`);
+    [15, 30, 60].forEach(value => frameRate.add(new Option(`${value} FPS`, String(value))));
+    frameRate.addEventListener('change', () => {
+        const settings = getScreenShareSettings(Number(participant.id));
+        settings.frameRate = Number(frameRate.value);
+        applyScreenShareSettings(Number(participant.id), settings, isLocal);
+    });
+    const menuItems = [screenLabel, screenVolume, screenMute, screenSettingsLabel, resolution, frameLabel, frameRate];
+    if (!isLocal) menuItems.unshift(voiceLabel, voiceVolume, voiceMute);
+    menu.append(...menuItems);
     container.append(trigger, menu);
     tile.appendChild(container);
     updateCallParticipantOptions(tile, participant);
 }
 
+function positionCallParticipantMenu(menu, trigger) {
+    const triggerRect = trigger.getBoundingClientRect();
+    const gap = 6;
+    const maxLeft = Math.max(8, window.innerWidth - menu.offsetWidth - 8);
+    const left = Math.min(maxLeft, Math.max(8, triggerRect.right - menu.offsetWidth));
+    const spaceBelow = window.innerHeight - triggerRect.bottom - gap;
+    const top = spaceBelow >= Math.min(menu.offsetHeight, 300)
+        ? triggerRect.bottom + gap
+        : Math.max(8, triggerRect.top - menu.offsetHeight - gap);
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+}
+
+function closeCallParticipantMenu(menu) {
+    if (!menu) return;
+    const container = menu._callParticipantContainer;
+    const trigger = menu._callParticipantTrigger;
+    menu.hidden = true;
+    menu.classList.remove('is-floating');
+    menu.style.left = '';
+    menu.style.top = '';
+    if (container && menu.parentElement !== container) container.appendChild(menu);
+    trigger?.setAttribute('aria-expanded', 'false');
+}
+
 function getCallAudioControls(peerId) {
     if (!callAudioControls.has(peerId)) {
-        callAudioControls.set(peerId, { muted: false, volume: 1, gain: null });
+        callAudioControls.set(peerId, {
+            voiceMuted: false,
+            voiceVolume: 1,
+            voiceGain: null,
+            screenMuted: false,
+            screenVolume: 1,
+            screenGain: null
+        });
     }
     return callAudioControls.get(peerId);
 }
 
 function applyCallAudioControls(peerId) {
     const controls = getCallAudioControls(peerId);
-    if (controls.gain) controls.gain.gain.value = controls.muted ? 0 : controls.volume;
-    const audio = document.querySelector(`#callTile-${peerId} .call-audio-player`);
-    if (audio) {
-        audio.muted = Boolean(controls.gain) || controls.muted;
-        audio.volume = Math.min(controls.volume, 1);
+    if (controls.voiceGain) controls.voiceGain.gain.value = controls.voiceMuted ? 0 : controls.voiceVolume;
+    if (controls.screenGain) controls.screenGain.gain.value = controls.screenMuted ? 0 : controls.screenVolume;
+    const tile = document.getElementById(`callTile-${peerId}`);
+    const voiceAudio = tile?.querySelector('.call-audio-player');
+    if (voiceAudio) {
+        voiceAudio.muted = Boolean(controls.voiceGain) || controls.voiceMuted;
+        voiceAudio.volume = Math.min(controls.voiceVolume, 1);
     }
+    const screenAudio = tile?.querySelector('.call-share-audio-player');
+    if (screenAudio) {
+        screenAudio.muted = Boolean(controls.screenGain) || controls.screenMuted;
+        screenAudio.volume = Math.min(controls.screenVolume, 1);
+    }
+}
+
+function getCallAudioMixCompressor(context) {
+    if (!callAudioMixCompressor || callAudioMixCompressor.context !== context) {
+        callAudioMixCompressor = context.createDynamicsCompressor();
+        callAudioMixCompressor.threshold.value = -16;
+        callAudioMixCompressor.knee.value = 20;
+        callAudioMixCompressor.ratio.value = 5;
+        callAudioMixCompressor.attack.value = 0.01;
+        callAudioMixCompressor.release.value = 0.3;
+        callAudioMixGain = context.createGain();
+        callAudioMixGain.gain.value = 0.72;
+        callAudioMixCompressor.connect(callAudioMixGain);
+        callAudioMixGain.connect(context.destination);
+    }
+    return callAudioMixCompressor;
 }
 
 function updateCallParticipantOptions(tile, participant) {
     const peerId = Number(participant.id);
     const controls = getCallAudioControls(peerId);
-    const menu = tile.querySelector('.call-participant-menu');
-    const mute = menu?.querySelector('button');
-    const volume = menu?.querySelector('input');
-    if (mute) mute.textContent = controls.muted ? 'Unmute for me' : 'Mute for me';
-    if (volume && Number(volume.value) !== Math.round(controls.volume * 100)) {
-        volume.value = String(Math.round(controls.volume * 100));
+    const menu = tile?._callParticipantMenu || tile?.querySelector('.call-participant-menu');
+    const voiceMute = menu?.querySelector('.call-voice-mute');
+    const screenMute = menu?.querySelector('.call-screen-mute');
+    const voiceVolume = menu?.querySelector('.call-voice-volume');
+    const screenVolume = menu?.querySelector('.call-screen-volume');
+    const resolution = menu?.querySelector('.call-screen-resolution');
+    const frameRate = menu?.querySelector('.call-screen-frame-rate');
+    const screenSettings = getScreenShareSettings(Number(participant.id));
+    if (voiceMute) voiceMute.textContent = controls.voiceMuted ? 'Unmute voice for me' : 'Mute voice for me';
+    if (screenMute) screenMute.textContent = controls.screenMuted ? 'Unmute shared audio' : 'Mute shared audio';
+    if (voiceVolume && Number(voiceVolume.value) !== Math.round(controls.voiceVolume * 100)) {
+        voiceVolume.value = String(Math.round(controls.voiceVolume * 100));
     }
-    tile.classList.toggle('locally-muted', controls.muted);
+    if (screenVolume && Number(screenVolume.value) !== Math.round(controls.screenVolume * 100)) {
+        screenVolume.value = String(Math.round(controls.screenVolume * 100));
+    }
+    if (resolution) resolution.value = screenSettings.resolution;
+    if (frameRate) frameRate.value = String(screenSettings.frameRate);
+    tile.classList.toggle('locally-muted', controls.voiceMuted && controls.screenMuted);
 }
 
 function makeCallAvatarInitial(name) {
@@ -4069,20 +4509,41 @@ function makeCallAvatarInitial(name) {
 }
 
 function syncCallTileVideo(tile, stream, isLocal, participant) {
-    const player = tile.querySelector('video');
+    const cameraPlayer = tile.querySelector('.call-camera-video');
+    const screenPlayer = tile.querySelector('.call-screen-video');
     const audio = tile.querySelector('audio');
+    const screenAudio = tile.querySelector('.call-share-audio-player');
     const avatar = tile.querySelector('.call-video-avatar');
+    const cameraStream = isLocal ? localCallStream : stream;
+    const screenStream = isLocal ? screenShareStream : callRemoteScreenStreams.get(Number(participant.id)) || null;
     const videoAllowed = isLocal
         ? Boolean(screenShareStream || localCallStream?.getVideoTracks()[0]?.enabled)
-        : Boolean(participant?.is_sharing_screen || participant?.is_camera_enabled);
-    const videoTrack = videoAllowed && stream && stream.getVideoTracks().find(track =>
-        track.readyState === 'live' && track.enabled && !track.muted
+        : Boolean(participant?.is_sharing_screen || participant?.is_camera_enabled ||
+            stream?.getVideoTracks().some(track => track.readyState === 'live'));
+    const cameraTrack = videoAllowed && cameraStream && cameraStream.getVideoTracks().find(track =>
+        track.readyState === 'live' && (isLocal ? track.enabled : true)
     );
-    if (player && player.srcObject !== (stream || null)) player.srcObject = stream || null;
+    const screenTrack = screenStream?.getVideoTracks().find(track => track.readyState === 'live');
+    if (cameraPlayer && cameraPlayer.srcObject !== (cameraStream || null)) cameraPlayer.srcObject = cameraStream || null;
+    if (screenPlayer && screenPlayer.srcObject !== (screenStream || null)) screenPlayer.srcObject = screenStream || null;
+    if (cameraPlayer && cameraTrack && cameraPlayer.paused) cameraPlayer.play().catch(error => {
+        if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') {
+            console.warn('Remote call video could not start:', error);
+        }
+    });
+    if (screenPlayer && screenTrack && screenPlayer.paused) screenPlayer.play().catch(error => {
+        if (error.name !== 'AbortError' && error.name !== 'NotAllowedError') {
+            console.warn('Remote screen share could not start:', error);
+        }
+    });
     if (audio && audio.srcObject !== (!isLocal && stream ? stream : null)) audio.srcObject = !isLocal && stream ? stream : null;
-    if (player) player.style.display = videoTrack ? 'block' : 'none';
-    if (avatar) avatar.style.display = videoTrack ? 'none' : 'flex';
-    tile.classList.toggle('is-sharing-screen', Boolean(isLocal ? screenShareStream : participant?.is_sharing_screen));
+    const screenAudioStream = !isLocal ? callRemoteScreenAudioStreams.get(Number(participant.id)) || null : null;
+    if (screenAudio && screenAudio.srcObject !== screenAudioStream) screenAudio.srcObject = screenAudioStream;
+    if (!isLocal) applyCallAudioControls(Number(participant.id));
+    if (cameraPlayer) cameraPlayer.style.display = cameraTrack ? 'block' : 'none';
+    if (screenPlayer) screenPlayer.style.display = screenTrack ? 'block' : 'none';
+    if (avatar) avatar.style.display = cameraTrack || screenTrack ? 'none' : 'flex';
+    tile.classList.toggle('is-sharing-screen', Boolean(isLocal ? screenShareStream : participant?.is_sharing_screen || screenTrack));
 }
 
 function updateCallTile(participant, stream, isLocal = false, mediaType = 'audio') {
@@ -4108,8 +4569,8 @@ function updateCallTile(participant, stream, isLocal = false, mediaType = 'audio
         }
         tile.classList.toggle('is-muted', Boolean(participant.is_muted));
         tile.classList.toggle('is-waiting', !isLocal && participant.status !== 'joined');
-        tile.classList.toggle('is-sharing-screen', Boolean(participant.is_sharing_screen));
-        if (!isLocal) updateCallParticipantOptions(tile, participant);
+        tile.classList.toggle('is-sharing-screen', Boolean(participant.is_sharing_screen || callRemoteScreenStreams.has(Number(participant.id))));
+        updateCallParticipantOptions(tile, participant);
     }
     if (!isLocal) tile.dataset.peerId = String(Number(participant.id));
     return tile;
@@ -4127,9 +4588,16 @@ function reconcileCallPeers(call) {
             connection.close();
             callPeerConnections.delete(key);
             callRemoteStreams.delete(peerId);
+            callRemoteScreenStreams.delete(peerId);
             stopCallAudioMeter(peerId);
+            stopCallScreenAudio(peerId);
+            callRemoteScreenAudioStreams.delete(peerId);
+            callScreenAudioTransceivers.delete(key);
+            callAudioControls.delete(peerId);
             callPendingCandidates.delete(key);
             callOfferSent.delete(key);
+            callVideoTransceivers.delete(key);
+            callNegotiationState.delete(key);
             document.getElementById(`callTile-${peerId}`)?.remove();
         }
     }
@@ -4138,11 +4606,25 @@ function reconcileCallPeers(call) {
         const key = `${String(call.id)}_${Number(participant.id)}`;
         if (Number(currentAccount.id) < Number(participant.id) && !callOfferSent.has(key) && !connection.localDescription) {
             callOfferSent.add(key);
-            connection.createOffer()
-                .then(offer => connection.setLocalDescription(offer).then(() => sendCallSignal(participant.id, 'offer', connection.localDescription.toJSON())))
-                .catch(error => console.error('Could not create call offer:', error));
+            negotiateCallPeer(participant, connection, key);
         }
     });
+}
+
+async function negotiateCallPeer(participant, connection, key) {
+    const state = callNegotiationState.get(key);
+    if (!state || state.makingOffer || connection.signalingState !== 'stable') return;
+    state.makingOffer = true;
+    try {
+        await connection.setLocalDescription();
+        if (connection.localDescription?.type === 'offer') {
+            await sendCallSignal(participant.id, 'offer', connection.localDescription.toJSON());
+        }
+    } catch (error) {
+        console.error('Could not create call offer:', error);
+    } finally {
+        state.makingOffer = false;
+    }
 }
 
 function getCallPeer(participant) {
@@ -4152,34 +4634,72 @@ function getCallPeer(participant) {
         iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
     });
     localCallStream.getAudioTracks().forEach(track => connection.addTrack(track, localCallStream));
-    const cameraTrack = screenShareStream?.getVideoTracks()[0] || localCallStream.getVideoTracks()[0];
-    if (cameraTrack) {
-        connection.addTransceiver(cameraTrack, {
-            direction: 'sendrecv',
-            streams: [screenShareStream || localCallStream]
-        });
-    } else {
-        connection.addTransceiver('video', { direction: 'sendrecv' });
-    }
+    const cameraTrack = localCallStream.getVideoTracks()[0] || null;
+    const cameraTransceiver = connection.addTransceiver(cameraTrack || 'video', {
+        direction: 'sendrecv',
+        streams: [localCallStream]
+    });
+    const screenTransceiver = connection.addTransceiver('video', {
+        direction: 'sendrecv',
+        streams: screenShareStream ? [screenShareStream] : []
+    });
+    screenTransceiver.sender.replaceTrack(screenShareStream?.getVideoTracks()[0] || null)
+        .catch(error => console.warn('Shared-screen video could not be attached:', error));
+    callVideoTransceivers.set(key, { camera: cameraTransceiver, screen: screenTransceiver });
+    const screenAudioTransceiver = connection.addTransceiver('audio', { direction: 'sendrecv' });
+    callScreenAudioTransceivers.set(key, screenAudioTransceiver);
+    screenAudioTransceiver.sender.replaceTrack(screenShareStream?.getAudioTracks()[0] || null)
+        .catch(error => console.warn('Shared-screen audio could not be attached:', error));
+    const negotiationState = {
+        polite: Number(currentAccount.id) > Number(participant.id),
+        makingOffer: false,
+        ignoreOffer: false,
+        isSettingRemoteAnswerPending: false
+    };
+    callNegotiationState.set(key, negotiationState);
     connection.onicecandidate = event => {
         if (event.candidate) sendCallSignal(participant.id, 'candidate', event.candidate.toJSON());
     };
+    connection.onnegotiationneeded = () => {
+        callOfferSent.add(key);
+        negotiateCallPeer(participant, connection, key);
+    };
     connection.ontrack = event => {
         const peerId = Number(participant.id);
-        let stream = callRemoteStreams.get(peerId);
+        if (event.transceiver === screenAudioTransceiver) {
+            const screenStream = new MediaStream([event.track]);
+            callRemoteScreenAudioStreams.set(peerId, screenStream);
+            event.track.addEventListener('ended', () => {
+                if (callRemoteScreenAudioStreams.get(peerId) !== screenStream) return;
+                stopCallScreenAudio(peerId);
+                callRemoteScreenAudioStreams.delete(peerId);
+                updateCallTile(
+                    activeCallInfo?.participants?.find(item => Number(item.id) === peerId) || participant,
+                    callRemoteStreams.get(peerId),
+                    false,
+                    activeCallInfo?.media_type || 'audio'
+                );
+            }, { once: true });
+            startCallScreenAudio(peerId, screenStream);
+            updateCallTile(participant, callRemoteStreams.get(peerId), false, activeCallInfo.media_type);
+            return;
+        }
+        const isScreenTrack = event.transceiver === screenTransceiver;
+        const streamMap = isScreenTrack ? callRemoteScreenStreams : callRemoteStreams;
+        let stream = streamMap.get(peerId);
         if (!stream) {
             stream = new MediaStream();
-            callRemoteStreams.set(peerId, stream);
+            streamMap.set(peerId, stream);
         }
         if (!stream.getTracks().some(track => track.id === event.track.id)) stream.addTrack(event.track);
         const refreshTile = () => {
             const latest = activeCallInfo?.participants?.find(item => Number(item.id) === peerId) || participant;
-            updateCallTile(latest, stream, false, activeCallInfo?.media_type || 'audio');
+            updateCallTile(latest, callRemoteStreams.get(peerId), false, activeCallInfo?.media_type || 'audio');
         };
         event.track.addEventListener('mute', refreshTile);
         event.track.addEventListener('unmute', refreshTile);
         event.track.addEventListener('ended', refreshTile);
-        updateCallTile(participant, stream, false, activeCallInfo.media_type);
+        updateCallTile(participant, callRemoteStreams.get(peerId), false, activeCallInfo.media_type);
         if (stream.getAudioTracks().length) startCallAudioMeter(peerId, stream, false);
     };
     connection.onconnectionstatechange = () => {
@@ -4197,8 +4717,26 @@ async function processCallSignal(signal) {
     if (!participant || participant.status !== 'joined') return;
     const connection = getCallPeer(participant);
     const key = `${String(signal.call_id)}_${Number(signal.sender_id)}`;
+    const negotiationState = callNegotiationState.get(key);
     try {
-        if (signal.type === 'offer') {
+        if (signal.type === 'screen_settings') {
+            if (Number(signal.sender_id) === Number(currentAccount.id) || !screenShareStream) return;
+            const settings = getScreenShareSettings(Number(currentAccount.id));
+            settings.resolution = screenResolutionPresets[signal.payload?.resolution] ? signal.payload.resolution : settings.resolution;
+            settings.frameRate = [15, 30, 60].includes(Number(signal.payload?.frameRate)) ? Number(signal.payload.frameRate) : settings.frameRate;
+            await setScreenShareTrackConstraints(settings);
+            updateCallParticipantOptions(document.getElementById('callTile-local'), {
+                id: Number(currentAccount.id),
+                name: 'You'
+            });
+            toast(`Screen share updated to ${settings.resolution} at ${settings.frameRate} FPS.`);
+            await syncCallMediaState();
+        } else if (signal.type === 'offer') {
+            const offerCollision = negotiationState.makingOffer ||
+                connection.signalingState !== 'stable' ||
+                negotiationState.isSettingRemoteAnswerPending;
+            negotiationState.ignoreOffer = !negotiationState.polite && offerCollision;
+            if (negotiationState.ignoreOffer) return;
             await connection.setRemoteDescription(new RTCSessionDescription(signal.payload));
             const queued = callPendingCandidates.get(key) || [];
             for (const candidate of queued) await connection.addIceCandidate(new RTCIceCandidate(candidate));
@@ -4207,11 +4745,17 @@ async function processCallSignal(signal) {
             await connection.setLocalDescription(answer);
             await sendCallSignal(signal.sender_id, 'answer', connection.localDescription.toJSON());
         } else if (signal.type === 'answer') {
-            await connection.setRemoteDescription(new RTCSessionDescription(signal.payload));
+            negotiationState.isSettingRemoteAnswerPending = true;
+            try {
+                await connection.setRemoteDescription(new RTCSessionDescription(signal.payload));
+            } finally {
+                negotiationState.isSettingRemoteAnswerPending = false;
+            }
             const queued = callPendingCandidates.get(key) || [];
             for (const candidate of queued) await connection.addIceCandidate(new RTCIceCandidate(candidate));
             callPendingCandidates.delete(key);
         } else if (signal.type === 'candidate') {
+            if (negotiationState.ignoreOffer) return;
             if (connection.remoteDescription) {
                 await connection.addIceCandidate(new RTCIceCandidate(signal.payload));
             } else {
@@ -4237,6 +4781,43 @@ async function sendCallSignal(recipientId, type, payload) {
     }
 }
 
+function getScreenShareSettings(peerId) {
+    if (!screenShareSettings.has(Number(peerId))) {
+        screenShareSettings.set(Number(peerId), { resolution: '1080p', frameRate: 30 });
+    }
+    return screenShareSettings.get(Number(peerId));
+}
+
+async function setScreenShareTrackConstraints(settings) {
+    const track = screenShareStream?.getVideoTracks()[0];
+    if (!track) throw new Error('Screen sharing is not active.');
+    const preset = screenResolutionPresets[settings.resolution] || screenResolutionPresets['1080p'];
+    await track.applyConstraints({
+        width: { ideal: preset.width },
+        height: { ideal: preset.height },
+        frameRate: { ideal: Number(settings.frameRate) || 30 }
+    });
+}
+
+async function applyScreenShareSettings(peerId, settings, isLocal = false) {
+    screenShareSettings.set(Number(peerId), {
+        resolution: screenResolutionPresets[settings.resolution] ? settings.resolution : '1080p',
+        frameRate: [15, 30, 60].includes(Number(settings.frameRate)) ? Number(settings.frameRate) : 30
+    });
+    const normalized = getScreenShareSettings(peerId);
+    try {
+        if (isLocal) {
+            await setScreenShareTrackConstraints(normalized);
+            toast(`Screen share set to ${normalized.resolution} at ${normalized.frameRate} FPS.`);
+        } else {
+            await sendCallSignal(peerId, 'screen_settings', normalized);
+            toast(`Requested ${normalized.resolution} at ${normalized.frameRate} FPS from the screen sharer.`);
+        }
+    } catch (error) {
+        toast(`Could not change screen settings: ${error.message || 'the capture source rejected these settings.'}`);
+    }
+}
+
 function toggleCallMicrophone() {
     if (!localCallStream) return;
     const track = localCallStream.getAudioTracks()[0];
@@ -4250,7 +4831,7 @@ function toggleCallMicrophone() {
         name: 'You',
         avatar: currentAccount.avatar || '',
         is_muted: !track.enabled
-    }, screenShareStream || localCallStream, true, activeCallInfo?.media_type || 'audio');
+        }, localCallStream, true, activeCallInfo?.media_type || 'audio');
     syncCallMediaState();
 }
 
@@ -4288,7 +4869,7 @@ function toggleCallCamera() {
         name: 'You',
         avatar: currentAccount.avatar || '',
         is_muted: Boolean(activeCallInfo?.my_is_muted)
-    }, screenShareStream || localCallStream, true, activeCallInfo?.media_type || 'video');
+    }, localCallStream, true, activeCallInfo?.media_type || 'video');
     syncCallMediaState();
 }
 
@@ -4298,11 +4879,11 @@ async function toggleCallScreenShare() {
         return;
     }
     if (!navigator.mediaDevices?.getDisplayMedia) {
-        toast('Screen sharing is not supported by this browser. Try a current desktop browser over HTTPS.');
+        toast('Screen sharing is not available in this browser or device. Mobile screen capture depends on browser and operating-system support.');
         return;
     }
     try {
-        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+        const stream = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
         const track = stream.getVideoTracks()[0];
         if (!track) {
             stream.getTracks().forEach(item => item.stop());
@@ -4312,7 +4893,9 @@ async function toggleCallScreenShare() {
         track.addEventListener('ended', () => {
             if (screenShareStream === stream) stopCallScreenShare();
         }, { once: true });
-        await replaceCallVideoTrack(track);
+        await replaceCallScreenTrack(track);
+        const screenAudioTrack = stream.getAudioTracks()[0] || null;
+        await replaceCallScreenAudioTrack(screenAudioTrack);
         const button = document.querySelector('#activeCallOverlay button[onclick="toggleCallScreenShare()"]');
         if (button) button.textContent = 'Stop sharing';
         updateCallTile({
@@ -4323,6 +4906,9 @@ async function toggleCallScreenShare() {
         }, screenShareStream, true, activeCallInfo?.media_type || 'audio');
         document.getElementById('callTile-local')?.classList.add('is-sharing-screen');
         await syncCallMediaState();
+        if (!screenAudioTrack) {
+            toast('Screen sharing is active. This browser or device did not provide shared-system audio; microphone audio remains available.');
+        }
     } catch (error) {
         if (screenShareStream) await stopCallScreenShare();
         toast(`Could not share your screen: ${error.message || 'please check your browser permissions.'}`);
@@ -4336,7 +4922,9 @@ async function stopCallScreenShare() {
     stream.getTracks().forEach(track => track.stop());
     const cameraTrack = localCallStream?.getVideoTracks()[0] || null;
     try {
-        await replaceCallVideoTrack(cameraTrack);
+        await replaceCallScreenTrack(null);
+        await replaceCallScreenAudioTrack(null);
+        await replaceCallCameraTrack(cameraTrack);
         const button = document.querySelector('#activeCallOverlay button[onclick="toggleCallScreenShare()"]');
         if (button) button.textContent = 'Share screen';
         updateCallTile({
@@ -4353,12 +4941,33 @@ async function stopCallScreenShare() {
     }
 }
 
-async function replaceCallVideoTrack(track) {
+async function replaceCallScreenTrack(track) {
     const replacements = [];
-    for (const connection of callPeerConnections.values()) {
-        const transceiver = connection.getTransceivers().find(item => item.receiver.track.kind === 'video');
+    for (const [key, connection] of callPeerConnections) {
+        const transceiver = callVideoTransceivers.get(key)?.screen || connection.getTransceivers().find(item =>
+            item.kind === 'video' || item.sender.track?.kind === 'video' || item.receiver.track?.kind === 'video'
+        );
         if (transceiver) replacements.push(transceiver.sender.replaceTrack(track));
     }
+    const results = await Promise.allSettled(replacements);
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+}
+
+async function replaceCallCameraTrack(track) {
+    const replacements = [];
+    for (const [key, connection] of callPeerConnections) {
+        const transceiver = callVideoTransceivers.get(key)?.camera;
+        if (transceiver) replacements.push(transceiver.sender.replaceTrack(track));
+    }
+    const results = await Promise.allSettled(replacements);
+    const failure = results.find(result => result.status === 'rejected');
+    if (failure) throw failure.reason;
+}
+
+async function replaceCallScreenAudioTrack(track) {
+    const replacements = [...callScreenAudioTransceivers.values()]
+        .map(transceiver => transceiver.sender.replaceTrack(track));
     const results = await Promise.allSettled(replacements);
     const failure = results.find(result => result.status === 'rejected');
     if (failure) throw failure.reason;
@@ -4399,8 +5008,8 @@ function startCallAudioMeter(peerId, stream, isLocal) {
         if (!isLocal) {
             gain = context.createGain();
             analyser.connect(gain);
-            gain.connect(context.destination);
-            getCallAudioControls(peerId).gain = gain;
+            gain.connect(getCallAudioMixCompressor(context));
+            getCallAudioControls(peerId).voiceGain = gain;
             applyCallAudioControls(peerId);
         }
     } catch (error) {
@@ -4433,7 +5042,7 @@ function startCallAudioMeter(peerId, stream, isLocal) {
             const audio = document.querySelector(`#callTile-${peerId} .call-audio-player`);
             if (audio) audio.muted = false;
             const controls = callAudioControls.get(peerId);
-            if (controls) controls.gain = null;
+            if (controls) controls.voiceGain = null;
         }
     });
     checkLevel();
@@ -4447,8 +5056,47 @@ function stopCallAudioMeter(peerId) {
     meter.analyser.disconnect();
     meter.gain?.disconnect();
     const controls = callAudioControls.get(peerId);
-    if (controls) controls.gain = null;
+    if (controls) controls.voiceGain = null;
     callAudioMeters.delete(peerId);
+}
+
+function startCallScreenAudio(peerId, stream) {
+    if (callScreenAudioNodes.has(peerId) || !stream.getAudioTracks().length) return;
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) {
+        applyCallAudioControls(peerId);
+        return;
+    }
+    const context = ringtoneAudioContext || new AudioContextClass();
+    if (!ringtoneAudioContext) ringtoneAudioContext = context;
+    try {
+        const source = context.createMediaStreamSource(stream);
+        const gain = context.createGain();
+        source.connect(gain);
+        gain.connect(getCallAudioMixCompressor(context));
+        getCallAudioControls(peerId).screenGain = gain;
+        callScreenAudioNodes.set(peerId, { source, gain });
+        applyCallAudioControls(peerId);
+        context.resume().catch(error => {
+            console.warn('Shared-screen audio could not be enabled:', error);
+            stopCallScreenAudio(peerId);
+        });
+    } catch (error) {
+        console.warn('Shared-screen audio volume controls could not be enabled:', error);
+        applyCallAudioControls(peerId);
+    }
+}
+
+function stopCallScreenAudio(peerId) {
+    const nodes = callScreenAudioNodes.get(peerId);
+    if (nodes) {
+        nodes.source.disconnect();
+        nodes.gain.disconnect();
+        callScreenAudioNodes.delete(peerId);
+    }
+    const controls = callAudioControls.get(peerId);
+    if (controls) controls.screenGain = null;
+    applyCallAudioControls(peerId);
 }
 
 async function leaveActiveCall() {
@@ -4484,12 +5132,24 @@ function closeActiveCall() {
     for (const connection of callPeerConnections.values()) connection.close();
     callPeerConnections.clear();
     [...callAudioMeters.keys()].forEach(stopCallAudioMeter);
+    [...callScreenAudioNodes.keys()].forEach(stopCallScreenAudio);
+    callAudioMixCompressor?.disconnect();
+    callAudioMixGain?.disconnect();
+    callAudioMixCompressor = null;
+    callAudioMixGain = null;
     callAudioControls.clear();
     callRemoteStreams.clear();
+    callRemoteScreenStreams.clear();
+    callRemoteScreenAudioStreams.clear();
+    callScreenAudioTransceivers.clear();
     callPendingCandidates.clear();
     callOfferSent.clear();
+    callVideoTransceivers.clear();
+    callNegotiationState.clear();
     stopLocalCallMedia();
     closeCallScreenViewer();
+    document.querySelectorAll('.call-participant-menu.is-floating').forEach(closeCallParticipantMenu);
+    document.body.classList.remove('call-overlay-open');
     document.body.classList.remove('call-window-replaced');
     document.getElementById('activeCallOverlay')?.remove();
     for (const [chatId, call] of activeCallsByChat) {
@@ -4509,7 +5169,7 @@ function generateAIReply(person, userMessage, conversationHistory) {
     if (q.includes('hello') || q.includes('hi') || q.includes('hey') || q.includes('salam') || q.includes('good morning') || q.includes('good evening')) {
         const greetings = [
             `Hey! Awesome to hear from you! How's your project coming along today? 😊`,
-            `Hi there! Great timing, I was just checking the latest updates on Connectify. How are you doing?`,
+            `Hi there! Great timing, I was just checking the latest updates on Hive. How are you doing?`,
             `Hey! 👋 Hope you're having an awesome week! What are you working on right now?`
         ];
         return greetings[Math.floor(Math.random() * greetings.length)];
@@ -4543,7 +5203,7 @@ function generateAIReply(person, userMessage, conversationHistory) {
 
     // Compliments / Positive feedback
     if (q.includes('awesome') || q.includes('great') || q.includes('cool') || q.includes('nice') || q.includes('amazing') || q.includes('good')) {
-        return `Thank you so much! Really appreciate your kind words 🙌 Let's definitely collaborate on future ideas here on Connectify.`;
+        return `Thank you so much! Really appreciate your kind words 🙌 Let's definitely collaborate on future ideas here on Hive.`;
     }
 
     // Help / Questions
@@ -4554,7 +5214,7 @@ function generateAIReply(person, userMessage, conversationHistory) {
     // Default conversational fallbacks with personality
     const fallbacks = [
         `That's super interesting! Tell me more about that 🙌`,
-        `Totally agree with you on that point. It's really cool having these conversations here on Connectify!`,
+        `Totally agree with you on that point. It's really cool having these conversations here on Hive!`,
         `Haha, that's spot on! By the way, have you checked out the new posts in the feed today? 🚀`,
         `I hear you! It's always great bouncing thoughts off each other. What's your main goal for this week?`
     ];
@@ -4563,6 +5223,138 @@ function generateAIReply(person, userMessage, conversationHistory) {
 
 // ==================== ACCOUNT ACCESS ====================
 let accountMode = 'register';
+let oauthProviderAvailability = {};
+let oauthAvailabilityRequest = null;
+let oauthGoogleClientId = '';
+let googleIdentityScriptRequest = null;
+let googleSignInInitialized = false;
+let googleSignInRequestInFlight = false;
+
+async function loadOAuthProviderAvailability() {
+    if (!oauthAvailabilityRequest) {
+        oauthAvailabilityRequest = fetch('php/oauth.php?action=providers', {
+            credentials: 'same-origin',
+            cache: 'no-store'
+        }).then(async response => {
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'Could not load sign-in providers.');
+            oauthProviderAvailability = result.providers || {};
+            oauthGoogleClientId = result.google_client_id || '';
+            return oauthProviderAvailability;
+        });
+    }
+    try {
+        const availability = await oauthAvailabilityRequest;
+        const providerNames = { apple: 'Apple', x: 'X', google: 'Google', facebook: 'Facebook' };
+        document.querySelectorAll('[data-oauth-provider]').forEach(button => {
+            const configured = Boolean(availability[button.dataset.oauthProvider]);
+            if (button instanceof HTMLButtonElement) {
+                button.disabled = !configured;
+            } else {
+                button.setAttribute('aria-disabled', String(!configured));
+                button.style.opacity = configured ? '' : '0.55';
+                button.style.pointerEvents = configured ? '' : 'none';
+            }
+            button.title = configured ? `Sign in with ${providerNames[button.dataset.oauthProvider]}` : 'This provider is not configured on the server.';
+        });
+        if (availability.google && oauthGoogleClientId) initializeGoogleSignIn();
+        const note = document.getElementById('oauthAvailabilityNote');
+        if (note) note.textContent = Object.values(availability).some(Boolean)
+            ? 'Only providers configured by the server are available.'
+            : 'Apple, X, Google, and Facebook sign-in are unavailable until configured by the server administrator.';
+    } catch (error) {
+        document.querySelectorAll('[data-oauth-provider]').forEach(button => {
+            if (button instanceof HTMLButtonElement) {
+                button.disabled = true;
+            } else {
+                button.setAttribute('aria-disabled', 'true');
+                button.style.opacity = '0.55';
+                button.style.pointerEvents = 'none';
+            }
+        });
+        const note = document.getElementById('oauthAvailabilityNote');
+        if (note) note.textContent = error.message;
+    }
+}
+
+function loadGoogleIdentityServices() {
+    if (window.google?.accounts?.id) return Promise.resolve();
+    if (googleIdentityScriptRequest) return googleIdentityScriptRequest;
+
+    googleIdentityScriptRequest = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        script.onload = () => window.google?.accounts?.id
+            ? resolve()
+            : reject(new Error('Google sign-in could not be initialized.'));
+        script.onerror = () => reject(new Error('Google sign-in could not be loaded.'));
+        document.head.appendChild(script);
+    });
+    return googleIdentityScriptRequest;
+}
+
+async function initializeGoogleSignIn() {
+    if (googleSignInInitialized || !oauthGoogleClientId) return;
+    const button = document.getElementById('googleSignInButton');
+    try {
+        await loadGoogleIdentityServices();
+        window.google.accounts.id.initialize({
+            client_id: oauthGoogleClientId,
+            callback: handleCredentialResponse
+        });
+        window.google.accounts.id.renderButton(button, {
+            theme: 'outline',
+            size: 'large',
+            text: 'signin_with',
+            shape: 'rect',
+            width: 250
+        });
+        googleSignInInitialized = true;
+    } catch (error) {
+        button.textContent = 'Google sign-in unavailable';
+        button.setAttribute('aria-disabled', 'true');
+        button.style.pointerEvents = 'none';
+        document.getElementById('oauthAvailabilityNote').textContent = error.message;
+    }
+}
+
+async function handleCredentialResponse(response) {
+    if (googleSignInRequestInFlight || !response?.credential) return;
+    googleSignInRequestInFlight = true;
+    const errorElement = document.getElementById('accountError');
+    errorElement.textContent = '';
+    try {
+        const result = await fetch('php/verify_login.php', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: response.credential })
+        });
+        const data = await result.json();
+        if (!result.ok || data.status !== 'success') {
+            throw new Error(data.error || 'Google sign-in failed.');
+        }
+        window.location.reload();
+    } catch (error) {
+        errorElement.textContent = error.message || 'Google sign-in failed.';
+    } finally {
+        googleSignInRequestInFlight = false;
+    }
+}
+
+function startOAuthSignIn(provider) {
+    if (provider === 'google') {
+        document.getElementById('accountError').textContent =
+            'Choose your Google account using the Google sign-in button.';
+        return;
+    }
+    if (!oauthProviderAvailability[provider]) {
+        document.getElementById('accountError').textContent = 'This sign-in provider is not configured on the server.';
+        return;
+    }
+    window.location.href = `php/oauth.php?provider=${encodeURIComponent(provider)}&action=login`;
+}
 
 function openCreateUserModal() {
     closeAllPopovers();
@@ -4592,6 +5384,8 @@ function updateAccountForm() {
     document.getElementById('accountSubmitButton').textContent = registering ? 'Create account' : 'Sign in';
     document.getElementById('accountModeButton').textContent = registering ? 'Already have an account? Sign in' : 'New here? Create an account';
     document.getElementById('accountError').textContent = '';
+    document.getElementById('accountOAuthOptions').hidden = registering;
+    if (!registering) loadOAuthProviderAvailability();
 }
 
 async function submitAccountForm() {
@@ -4622,6 +5416,8 @@ async function logoutAccount() {
         currentAccount = null;
         databaseFriends = [];
         localStorage.removeItem(USERS_KEY);
+        localStorage.removeItem(PROFILE_KEY);
+        disconnectRealtimeSocket();
         location.reload();
     } catch (error) {
         toast(error.message);
@@ -4753,7 +5549,7 @@ async function refreshStories() {
 
 function openStoryPicker() {
     if (!currentAccount) {
-        toast('Sign in to share a story.');
+        openCreateUserModal();
         return;
     }
     document.getElementById('storyFileInput').click();
@@ -4791,10 +5587,8 @@ async function uploadStory(event) {
 function renderStories() {
     const row = document.getElementById('storiesRow');
     if (!row) return;
-    const myProfile = getProfile();
     const createBtnHTML = `
         <div class="story story-create" onclick="openStoryPicker()">
-            <img class="story-img" src="${escapeHtml(myProfile.avatar || DEFAULT_AVATAR)}" alt="Your story">
             <div class="story-plus">
                 <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>
             </div>
@@ -5371,7 +6165,7 @@ async function submitNewPost() {
         if (badge) badge.style.display = 'none';
         renderFeed();
         updateProfileUI();
-        toast('Your post has been published to Connectify! 🎉');
+        toast('Your post has been published to Hive! 🎉');
     } catch (error) {
         toast(error.message);
     }
@@ -5435,6 +6229,10 @@ function playSimulatedVideo(el, title) {
 }
 
 function openMemberProfile(userId) {
+    if (!currentAccount) {
+        navigatePersistentPage('profile.html');
+        return;
+    }
     if (!userId) {
         navigatePersistentPage('profile.html');
         return;
@@ -5831,6 +6629,78 @@ function initCalc() {
         if (stored) calcHistory = JSON.parse(stored);
     } catch(e) {}
     renderCalcHistory();
+    initCalculatorLauncherDrag();
+}
+
+const CALCULATOR_POSITION_KEY = 'hive_calc_launcher_position';
+let calcLauncherDragState = null;
+let calcLauncherDragged = false;
+
+function initCalculatorLauncherDrag() {
+    const wrapper = document.getElementById('fixedCalcWrapper');
+    const launcher = document.getElementById('calcLauncherBtn');
+    if (!wrapper || !launcher || launcher.dataset.draggable === 'true') return;
+    launcher.dataset.draggable = 'true';
+    try {
+        const saved = JSON.parse(localStorage.getItem(CALCULATOR_POSITION_KEY) || 'null');
+        if (Number.isFinite(saved?.left) && Number.isFinite(saved?.top)) {
+            setCalculatorLauncherPosition(saved.left, saved.top);
+        }
+    } catch (error) {
+        console.warn('Saved calculator position could not be loaded:', error);
+    }
+
+    launcher.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        const rect = wrapper.getBoundingClientRect();
+        calcLauncherDragState = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
+        launcher.setPointerCapture(event.pointerId);
+    });
+    launcher.addEventListener('pointermove', event => {
+        if (!calcLauncherDragState || calcLauncherDragState.pointerId !== event.pointerId) return;
+        const deltaX = event.clientX - calcLauncherDragState.x;
+        const deltaY = event.clientY - calcLauncherDragState.y;
+        if (!calcLauncherDragState.moved && Math.hypot(deltaX, deltaY) < 5) return;
+        calcLauncherDragState.moved = true;
+        event.preventDefault();
+        setCalculatorLauncherPosition(calcLauncherDragState.left + deltaX, calcLauncherDragState.top + deltaY);
+    });
+    const finishDrag = event => {
+        if (!calcLauncherDragState || calcLauncherDragState.pointerId !== event.pointerId) return;
+        if (calcLauncherDragState.moved) {
+            const rect = wrapper.getBoundingClientRect();
+            try {
+                localStorage.setItem(CALCULATOR_POSITION_KEY, JSON.stringify({ left: rect.left, top: rect.top }));
+            } catch (error) {
+                console.warn('Calculator position could not be saved:', error);
+            }
+            calcLauncherDragged = true;
+        }
+        calcLauncherDragState = null;
+    };
+    launcher.addEventListener('pointerup', finishDrag);
+    launcher.addEventListener('pointercancel', finishDrag);
+    launcher.addEventListener('click', event => {
+        if (!calcLauncherDragged) return;
+        calcLauncherDragged = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }, true);
+    window.addEventListener('resize', () => {
+        const rect = wrapper.getBoundingClientRect();
+        setCalculatorLauncherPosition(rect.left, rect.top);
+    });
+}
+
+function setCalculatorLauncherPosition(left, top) {
+    const wrapper = document.getElementById('fixedCalcWrapper');
+    if (!wrapper) return;
+    const maxLeft = Math.max(0, window.innerWidth - wrapper.offsetWidth);
+    const maxTop = Math.max(0, window.innerHeight - wrapper.offsetHeight);
+    wrapper.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
+    wrapper.style.top = `${Math.max(0, Math.min(top, maxTop))}px`;
+    wrapper.style.right = 'auto';
+    wrapper.style.bottom = 'auto';
 }
 
 function toggleCalculator() {

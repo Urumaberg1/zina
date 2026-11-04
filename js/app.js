@@ -103,11 +103,11 @@ function getProfile() {
         return JSON.parse(stored);
     }
     const defaultProfile = {
-        name: "User Name",
-        bio: "Welcome to SocialVibe! 🚀",
-        work: "Tech Company",
-        education: "University",
-        location: "Cairo, Egypt"
+        name: "Guest",
+        bio: "",
+        work: "",
+        education: "",
+        location: ""
     };
     localStorage.setItem('socialvibe_profile', JSON.stringify(defaultProfile));
     return defaultProfile;
@@ -605,4 +605,3 @@ document.head.appendChild(style);
 function showLikers(postId) {
     showToast('People who liked this post');
 }
-

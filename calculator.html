@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web Calculator - Connectify Exam Project</title>
+    <title>Web Calculator - Hive Exam Project</title>
     <style>
         :root {
             --bg: #f3f6f9;
@@ -357,7 +357,7 @@ let currentVal = '0';
 let evaluated = false;
 let historyTape = [];
 
-const THEME_KEY = 'connectify_theme';
+const THEME_KEY = 'hive_theme';
 function initTheme() {
     const cur = localStorage.getItem(THEME_KEY) || 'light';
     document.body.classList.toggle('dark-mode', cur === 'dark');
@@ -518,7 +518,7 @@ function copyResult() {
 function shareToFeed() {
     const full = expression ? `${expression} ${currentVal}` : `Calculated: ${currentVal}`;
     const posts = JSON.parse(localStorage.getItem('socialvibe_posts') || '[]');
-    const me = JSON.parse(localStorage.getItem('socialvibe_profile') || '{"name":"User Name","avatar":"https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150"}');
+    const me = JSON.parse(localStorage.getItem('socialvibe_profile') || '{"name":"Guest","avatar":"https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150"}');
     
     posts.unshift({
         id: Date.now(),
@@ -533,7 +533,7 @@ function shareToFeed() {
         isOwn: true
     });
     localStorage.setItem('socialvibe_posts', JSON.stringify(posts));
-    showToast('Result published to Connectify feed! 🚀');
+    showToast('Result published to Hive feed! 🚀');
     setTimeout(() => location.href = 'index.html', 1000);
 }
 

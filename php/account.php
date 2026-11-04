@@ -4,13 +4,7 @@
  */
 require_once __DIR__ . '/config.php';
 
-$isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-session_set_cookie_params([
-    'httponly' => true,
-    'secure' => $isHttps,
-    'samesite' => 'Lax'
-]);
-session_start();
+startAppSession();
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
@@ -28,25 +22,70 @@ function requestData() {
     return is_array($data) ? $data : [];
 }
 
-function publicUser($user) {
+function canViewPersonalInfo($visibility, $viewerId, $profileUserId, $isFriend = false) {
+    if ((int)$viewerId === (int)$profileUserId || $visibility === 'public') return true;
+    return $visibility === 'friends' && $isFriend;
+}
+
+function publicUser($user, $canViewDetails = true) {
     return [
         'id' => (int)$user['id'],
         'username' => $user['username'],
         'display_name' => $user['display_name'],
-        'bio' => $user['bio'] ?? '',
+        'bio' => $canViewDetails ? ($user['bio'] ?? '') : '',
         'avatar' => $user['avatar'] ?? '',
         'cover_photo' => $user['cover_photo'] ?? '',
         'profile_effect' => $user['profile_effect'] ?? 'none',
-        'work' => $user['work'] ?? '',
-        'location' => $user['location'] ?? ''
+        'work' => $canViewDetails ? ($user['work'] ?? '') : '',
+        'location' => $canViewDetails ? ($user['location'] ?? '') : ''
     ];
 }
 
 function requireUser() {
-    if (empty($_SESSION['user_id'])) {
+    if (empty($_SESSION['user_id']) && !restoreRememberedSession()) {
         accountResponse(['error' => 'Please sign in to continue.'], 401);
     }
     return (int)$_SESSION['user_id'];
+}
+
+function clearRememberCookie() {
+    $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    setcookie('hive_remember', '', [
+        'expires' => time() - 3600,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+}
+
+function revokeRememberToken($conn) {
+    $cookie = $_COOKIE['hive_remember'] ?? '';
+    if (is_string($cookie) && preg_match('/^([a-f0-9]{24})\./', $cookie, $parts)) {
+        $conn->prepare('DELETE FROM remember_tokens WHERE selector = ?')->execute([$parts[1]]);
+    }
+    clearRememberCookie();
+}
+
+function issueRememberToken($conn, $userId) {
+    revokeRememberToken($conn);
+    $selector = bin2hex(random_bytes(12));
+    $validator = bin2hex(random_bytes(32));
+    $expires = time() + 10 * 365 * 24 * 60 * 60;
+    $conn->prepare("
+        INSERT INTO remember_tokens (selector, user_id, token_hash, expires_at)
+        VALUES (?, ?, ?, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 10 YEAR))
+    ")->execute([$selector, $userId, hash('sha256', $validator)]);
+    $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    if (!setcookie('hive_remember', $selector . '.' . $validator, [
+        'expires' => $expires,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ])) {
+        throw new RuntimeException('Could not persist the device sign-in cookie.');
+    }
 }
 
 function findFriendship($conn, $userId, $otherId) {
@@ -102,6 +141,7 @@ try {
         }
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int)$conn->lastInsertId();
+        issueRememberToken($conn, (int)$_SESSION['user_id']);
         accountResponse(['status' => 'success', 'user' => [
             'id' => $_SESSION['user_id'], 'username' => $username,
             'display_name' => $displayName, 'bio' => '', 'avatar' => '', 'cover_photo' => '',
@@ -121,10 +161,12 @@ try {
         }
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int)$user['id'];
+        issueRememberToken($conn, (int)$_SESSION['user_id']);
         accountResponse(['status' => 'success', 'user' => publicUser($user)]);
     }
 
     if ($action === 'logout' && $method === 'POST') {
+        revokeRememberToken(initDatabase());
         $_SESSION = [];
         if (ini_get('session.use_cookies')) {
             $params = session_get_cookie_params();
@@ -135,7 +177,9 @@ try {
     }
 
     if ($action === 'me' && $method === 'GET') {
-        if (empty($_SESSION['user_id'])) accountResponse(['user' => null]);
+        if (empty($_SESSION['user_id']) && !restoreRememberedSession()) {
+            accountResponse(['user' => null]);
+        }
         $conn = initDatabase();
         $stmt = $conn->prepare('SELECT id, username, display_name, bio, avatar, cover_photo, profile_effect, work, location FROM users WHERE id = ?');
         $stmt->execute([(int)$_SESSION['user_id']]);
@@ -149,6 +193,138 @@ try {
 
     $userId = requireUser();
     $conn = initDatabase();
+
+    if ($action === 'settings' && $method === 'GET') {
+        $conn->prepare('INSERT IGNORE INTO account_preferences (user_id) VALUES (?)')->execute([$userId]);
+        $stmt = $conn->prepare("
+            SELECT u.email, p.discoverable, p.allow_friend_requests,
+                p.notify_friend_requests, p.notify_messages, p.notify_reactions, p.notify_calls,
+                p.notify_push, p.notify_email,
+                p.default_post_visibility, p.personal_info_visibility
+            FROM users u
+            JOIN account_preferences p ON p.user_id = u.id
+            WHERE u.id = ?
+        ");
+        $stmt->execute([$userId]);
+        $settings = $stmt->fetch();
+        if (!$settings) {
+            accountResponse(['error' => 'Could not load account settings.'], 500);
+        }
+        $providerStmt = $conn->prepare('SELECT provider FROM oauth_identities WHERE user_id = ?');
+        $providerStmt->execute([$userId]);
+        $connectedProviders = $providerStmt->fetchAll(PDO::FETCH_COLUMN);
+        accountResponse(['email' => $settings['email'], 'preferences' => [
+            'discoverable' => (bool)$settings['discoverable'],
+            'allow_friend_requests' => (bool)$settings['allow_friend_requests'],
+            'notify_friend_requests' => (bool)$settings['notify_friend_requests'],
+            'notify_messages' => (bool)$settings['notify_messages'],
+            'notify_reactions' => (bool)$settings['notify_reactions'],
+            'notify_calls' => (bool)$settings['notify_calls'],
+            'notify_push' => (bool)$settings['notify_push'],
+            'notify_email' => (bool)$settings['notify_email'],
+            'default_post_visibility' => $settings['default_post_visibility'],
+            'personal_info_visibility' => $settings['personal_info_visibility']
+        ], 'providers' => [
+            'available' => hiveOAuthProviderAvailability(),
+            'connected' => array_fill_keys($connectedProviders, true)
+        ]]);
+    }
+
+    if ($action === 'settings' && $method === 'POST') {
+        $preferences = $data['preferences'] ?? null;
+        $preferenceKeys = [
+            'discoverable',
+            'allow_friend_requests',
+            'notify_friend_requests',
+            'notify_messages',
+            'notify_reactions',
+            'notify_calls',
+            'notify_push',
+            'notify_email'
+        ];
+        if (!is_array($preferences)) {
+            accountResponse(['error' => 'Settings preferences are required.'], 400);
+        }
+        $preferenceValues = [];
+        foreach ($preferenceKeys as $key) {
+            $value = $preferences[$key] ?? null;
+            if (!is_bool($value) && !in_array($value, [0, 1, '0', '1'], true)) {
+                accountResponse(['error' => 'One or more preference values are invalid.'], 400);
+            }
+            $preferenceValues[] = (int)(bool)$value;
+        }
+        $defaultPostVisibility = $preferences['default_post_visibility'] ?? null;
+        $personalInfoVisibility = $preferences['personal_info_visibility'] ?? null;
+        $visibilityOptions = ['public', 'friends', 'private'];
+        if (!is_string($defaultPostVisibility) || !in_array($defaultPostVisibility, $visibilityOptions, true)
+            || !is_string($personalInfoVisibility) || !in_array($personalInfoVisibility, $visibilityOptions, true)) {
+            accountResponse(['error' => 'Choose valid post and personal information visibility options.'], 400);
+        }
+
+        $email = $data['email'] ?? null;
+        $newPassword = $data['new_password'] ?? '';
+        $currentPassword = $data['current_password'] ?? '';
+        if (!is_string($email) || !is_string($newPassword) || !is_string($currentPassword)) {
+            accountResponse(['error' => 'Account settings are invalid.'], 400);
+        }
+        $email = trim($email);
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
+            accountResponse(['error' => 'Enter a valid email address.'], 400);
+        }
+        if ($newPassword !== '' && strlen($newPassword) < 8) {
+            accountResponse(['error' => 'The new password must be at least 8 characters.'], 400);
+        }
+
+        $stmt = $conn->prepare('SELECT email, password FROM users WHERE id = ?');
+        $stmt->execute([$userId]);
+        $account = $stmt->fetch();
+        if (!$account) {
+            accountResponse(['error' => 'Account not found.'], 404);
+        }
+        $changesCredentials = $email !== $account['email'] || $newPassword !== '';
+        if ($changesCredentials && ($currentPassword === '' || !password_verify($currentPassword, $account['password']))) {
+            accountResponse(['error' => 'Enter your current password to change account credentials.'], 403);
+        }
+
+        try {
+            $conn->beginTransaction();
+            $conn->prepare('INSERT IGNORE INTO account_preferences (user_id) VALUES (?)')->execute([$userId]);
+            $conn->prepare("
+                UPDATE account_preferences
+                SET discoverable = ?, allow_friend_requests = ?,
+                    notify_friend_requests = ?, notify_messages = ?, notify_reactions = ?, notify_calls = ?,
+                    notify_push = ?, notify_email = ?, default_post_visibility = ?, personal_info_visibility = ?
+                WHERE user_id = ?
+            ")->execute(array_merge(
+                $preferenceValues,
+                [$defaultPostVisibility, $personalInfoVisibility, $userId]
+            ));
+            if ($email !== $account['email'] && $newPassword !== '') {
+                $conn->prepare('UPDATE users SET email = ?, password = ? WHERE id = ?')
+                    ->execute([$email, password_hash($newPassword, PASSWORD_DEFAULT), $userId]);
+            } elseif ($email !== $account['email']) {
+                $conn->prepare('UPDATE users SET email = ? WHERE id = ?')->execute([$email, $userId]);
+            } elseif ($newPassword !== '') {
+                $conn->prepare('UPDATE users SET password = ? WHERE id = ?')
+                    ->execute([password_hash($newPassword, PASSWORD_DEFAULT), $userId]);
+            }
+            $conn->commit();
+        } catch (PDOException $error) {
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            if ($error->getCode() === '23000') {
+                accountResponse(['error' => 'That email address is already in use.'], 409);
+            }
+            throw $error;
+        } catch (Throwable $error) {
+            if ($conn->inTransaction()) {
+                $conn->rollBack();
+            }
+            throw $error;
+        }
+        accountResponse(['status' => 'success', 'email' => $email]);
+    }
 
     if ($action === 'upload_cover' && $method === 'POST') {
         $file = $_FILES['cover_photo'] ?? null;
@@ -247,16 +423,24 @@ try {
         if (strlen($query) < 2) accountResponse(['users' => []]);
         $like = '%' . $query . '%';
         $stmt = $conn->prepare("SELECT u.id, u.username, u.display_name, u.bio, u.avatar, u.work, u.location, u.password,
-            f.id AS friendship_id, f.requester_id, f.status
+            f.id AS friendship_id, f.requester_id, f.status,
+            COALESCE(p.personal_info_visibility, 'public') AS personal_info_visibility
             FROM users u
             LEFT JOIN friendships f ON f.user_low = LEAST(?, u.id) AND f.user_high = GREATEST(?, u.id)
-            WHERE u.id <> ? AND (u.username LIKE ? OR u.display_name LIKE ?)
+            LEFT JOIN account_preferences p ON p.user_id = u.id
+            WHERE u.id <> ? AND (COALESCE(p.discoverable, 1) = 1 OR f.status = 'accepted')
+                AND (u.username LIKE ? OR u.display_name LIKE ?)
             ORDER BY u.username LIMIT 30");
         $stmt->execute([$userId, $userId, $userId, $like, $like]);
         $users = [];
         foreach ($stmt->fetchAll() as $row) {
             if (password_get_info($row['password'])['algoName'] === 'unknown') continue;
-            $user = publicUser($row);
+            $user = publicUser($row, canViewPersonalInfo(
+                $row['personal_info_visibility'],
+                $userId,
+                $row['id'],
+                $row['status'] === 'accepted'
+            ));
             $user['friendship_status'] = $row['status'];
             $user['request_direction'] = $row['status'] ? ((int)$row['requester_id'] === $userId ? 'outgoing' : 'incoming') : null;
             $users[] = $user;
@@ -266,15 +450,22 @@ try {
 
     if ($action === 'friends' && $method === 'GET') {
         $stmt = $conn->prepare("SELECT u.id, u.username, u.display_name, u.bio, u.avatar, u.work, u.location,
-            f.id AS friendship_id, f.status, f.requester_id
+            f.id AS friendship_id, f.status, f.requester_id,
+            COALESCE(p.personal_info_visibility, 'public') AS personal_info_visibility
             FROM friendships f
             JOIN users u ON u.id = IF(f.requester_id = ?, f.addressee_id, f.requester_id)
+            LEFT JOIN account_preferences p ON p.user_id = u.id
             WHERE f.requester_id = ? OR f.addressee_id = ?
             ORDER BY f.status = 'pending' DESC, u.username");
         $stmt->execute([$userId, $userId, $userId]);
         $friends = [];
         foreach ($stmt->fetchAll() as $row) {
-            $friend = publicUser($row);
+            $friend = publicUser($row, canViewPersonalInfo(
+                $row['personal_info_visibility'],
+                $userId,
+                $row['id'],
+                $row['status'] === 'accepted'
+            ));
             $friend['friendship_id'] = (int)$row['friendship_id'];
             $friend['friendship_status'] = $row['status'];
             $friend['request_direction'] = (int)$row['requester_id'] === $userId ? 'outgoing' : 'incoming';
@@ -285,48 +476,60 @@ try {
 
     if ($action === 'notifications' && $method === 'GET') {
         $notifications = [];
-        $stmt = $conn->prepare("SELECT u.id, u.username, u.display_name, u.avatar, f.created_at
-            FROM friendships f JOIN users u ON u.id = f.requester_id
-            WHERE f.addressee_id = ? AND f.status = 'pending' AND f.seen_at IS NULL
-            ORDER BY f.created_at DESC LIMIT 20");
+        $conn->prepare('INSERT IGNORE INTO account_preferences (user_id) VALUES (?)')->execute([$userId]);
+        $stmt = $conn->prepare('SELECT notify_friend_requests, notify_messages FROM account_preferences WHERE user_id = ?');
         $stmt->execute([$userId]);
-        foreach ($stmt->fetchAll() as $row) {
-            $notifications[] = [
-                'type' => 'friend', 'user_id' => (int)$row['id'],
-                'username' => $row['username'], 'display_name' => $row['display_name'],
-                'avatar' => $row['avatar'], 'text' => 'sent you a friend request',
-                'created_at' => $row['created_at']
-            ];
+        $notificationPreferences = $stmt->fetch();
+        if (!$notificationPreferences) {
+            accountResponse(['error' => 'Could not load notification preferences.'], 500);
         }
 
-        $stmt = $conn->prepare("SELECT u.id, u.username, u.display_name, u.avatar,
-                unread.unread_count, latest.created_at,
-                CASE
-                    WHEN latest.deleted_at IS NOT NULL THEN 'Message deleted'
-                    WHEN latest.content <> '' THEN latest.content
-                    WHEN latest.attachment_type IS NOT NULL THEN CONCAT('Sent a ', latest.attachment_type)
-                    ELSE 'Sent an attachment'
-                END AS preview
-            FROM (
-                SELECT sender_id, COUNT(*) AS unread_count, MAX(id) AS latest_id
-                FROM messages
-                WHERE receiver_id = ? AND read_at IS NULL
-                GROUP BY sender_id
-            ) unread
-            JOIN messages latest ON latest.id = unread.latest_id
-            JOIN users u ON u.id = unread.sender_id
-            ORDER BY latest.id DESC LIMIT 20");
-        $stmt->execute([$userId]);
-        foreach ($stmt->fetchAll() as $row) {
-            $count = (int)$row['unread_count'];
-            $notifications[] = [
-                'type' => 'message', 'user_id' => (int)$row['id'],
-                'username' => $row['username'], 'display_name' => $row['display_name'],
-                'avatar' => $row['avatar'],
-                'unread_count' => $count, 'preview' => $row['preview'],
-                'text' => 'sent you ' . $count . ' unread message' . ($count === 1 ? '' : 's'),
-                'created_at' => $row['created_at']
-            ];
+        if ((bool)$notificationPreferences['notify_friend_requests']) {
+            $stmt = $conn->prepare("SELECT u.id, u.username, u.display_name, u.avatar, f.created_at
+                FROM friendships f JOIN users u ON u.id = f.requester_id
+                WHERE f.addressee_id = ? AND f.status = 'pending' AND f.seen_at IS NULL
+                ORDER BY f.created_at DESC LIMIT 20");
+            $stmt->execute([$userId]);
+            foreach ($stmt->fetchAll() as $row) {
+                $notifications[] = [
+                    'type' => 'friend', 'user_id' => (int)$row['id'],
+                    'username' => $row['username'], 'display_name' => $row['display_name'],
+                    'avatar' => $row['avatar'], 'text' => 'sent you a friend request',
+                    'created_at' => $row['created_at']
+                ];
+            }
+        }
+
+        if ((bool)$notificationPreferences['notify_messages']) {
+            $stmt = $conn->prepare("SELECT u.id, u.username, u.display_name, u.avatar,
+                    unread.unread_count, latest.created_at,
+                    CASE
+                        WHEN latest.deleted_at IS NOT NULL THEN 'Message deleted'
+                        WHEN latest.content <> '' THEN latest.content
+                        WHEN latest.attachment_type IS NOT NULL THEN CONCAT('Sent a ', latest.attachment_type)
+                        ELSE 'Sent an attachment'
+                    END AS preview
+                FROM (
+                    SELECT sender_id, COUNT(*) AS unread_count, MAX(id) AS latest_id
+                    FROM messages
+                    WHERE receiver_id = ? AND read_at IS NULL
+                    GROUP BY sender_id
+                ) unread
+                JOIN messages latest ON latest.id = unread.latest_id
+                JOIN users u ON u.id = unread.sender_id
+                ORDER BY latest.id DESC LIMIT 20");
+            $stmt->execute([$userId]);
+            foreach ($stmt->fetchAll() as $row) {
+                $count = (int)$row['unread_count'];
+                $notifications[] = [
+                    'type' => 'message', 'user_id' => (int)$row['id'],
+                    'username' => $row['username'], 'display_name' => $row['display_name'],
+                    'avatar' => $row['avatar'],
+                    'unread_count' => $count, 'preview' => $row['preview'],
+                    'text' => 'sent you ' . $count . ' unread message' . ($count === 1 ? '' : 's'),
+                    'created_at' => $row['created_at']
+                ];
+            }
         }
         usort($notifications, function ($left, $right) {
             return strtotime($right['created_at']) <=> strtotime($left['created_at']);
@@ -360,6 +563,12 @@ try {
             accountResponse(['error' => 'User not found.'], 404);
         }
         if (findFriendship($conn, $userId, $otherId)) accountResponse(['error' => 'A friend request or friendship already exists.'], 409);
+        $conn->prepare('INSERT IGNORE INTO account_preferences (user_id) VALUES (?)')->execute([$otherId]);
+        $stmt = $conn->prepare('SELECT allow_friend_requests FROM account_preferences WHERE user_id = ?');
+        $stmt->execute([$otherId]);
+        if (!(bool)$stmt->fetchColumn()) {
+            accountResponse(['error' => 'This user is not accepting friend requests.'], 403);
+        }
         $stmt = $conn->prepare("INSERT INTO friendships (user_low, user_high, requester_id, addressee_id, status) VALUES (LEAST(?, ?), GREATEST(?, ?), ?, ?, 'pending')");
         $stmt->execute([$userId, $otherId, $userId, $otherId, $userId, $otherId]);
         accountResponse(['status' => 'success', 'message' => 'Friend request sent.'], 201);
@@ -397,6 +606,6 @@ try {
 
     accountResponse(['error' => 'Unknown action or method.'], 404);
 } catch (Throwable $e) {
-    error_log('Connectify account API error: ' . $e->getMessage());
+    error_log('Hive account API error: ' . $e->getMessage());
     accountResponse(['error' => 'The account service could not complete the request. Check the database configuration.'], 500);
 }

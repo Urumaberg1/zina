@@ -23,8 +23,54 @@ CREATE TABLE IF NOT EXISTS users (
     work VARCHAR(100) DEFAULT '',
     education VARCHAR(100) DEFAULT '',
     location VARCHAR(100) DEFAULT '',
+    relationship VARCHAR(40) NOT NULL DEFAULT '',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB;
+
+-- Persistent same-device sign-in tokens are stored as hashes.
+CREATE TABLE IF NOT EXISTS remember_tokens (
+    selector CHAR(24) PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    INDEX remember_tokens_user (user_id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- Account settings and privacy preferences
+CREATE TABLE IF NOT EXISTS account_preferences (
+    user_id INT PRIMARY KEY,
+    discoverable TINYINT(1) NOT NULL DEFAULT 1,
+    allow_friend_requests TINYINT(1) NOT NULL DEFAULT 1,
+    notify_friend_requests TINYINT(1) NOT NULL DEFAULT 1,
+    notify_messages TINYINT(1) NOT NULL DEFAULT 1,
+    notify_reactions TINYINT(1) NOT NULL DEFAULT 1,
+    notify_calls TINYINT(1) NOT NULL DEFAULT 1,
+    notify_push TINYINT(1) NOT NULL DEFAULT 0,
+    notify_email TINYINT(1) NOT NULL DEFAULT 0,
+    default_post_visibility ENUM('public', 'friends', 'private') NOT NULL DEFAULT 'public',
+    personal_info_visibility ENUM('public', 'friends', 'private') NOT NULL DEFAULT 'public',
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS oauth_identities (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    provider ENUM('apple', 'x', 'google', 'facebook') NOT NULL,
+    provider_subject VARCHAR(255) NOT NULL,
+    provider_email VARCHAR(255) DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_oauth_identity (provider, provider_subject),
+    UNIQUE KEY unique_user_provider (user_id, provider),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS app_migrations (
+    migration_key VARCHAR(100) PRIMARY KEY,
+    applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
 -- Posts Table
@@ -171,7 +217,7 @@ CREATE TABLE IF NOT EXISTS call_signals (
     call_id CHAR(36) NOT NULL,
     sender_id INT NOT NULL,
     receiver_id INT NOT NULL,
-    signal_type ENUM('offer', 'answer', 'candidate') NOT NULL,
+    signal_type ENUM('offer', 'answer', 'candidate', 'screen_settings') NOT NULL,
     payload LONGTEXT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX recipient_signals (receiver_id, id),
@@ -180,6 +226,18 @@ CREATE TABLE IF NOT EXISTS call_signals (
     FOREIGN KEY (call_id) REFERENCES calls(id) ON DELETE CASCADE,
     FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
     FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- User-targeted real-time message updates delivered over the WebSocket service.
+CREATE TABLE IF NOT EXISTS realtime_events (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    event_type VARCHAR(32) NOT NULL,
+    payload LONGTEXT NOT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX realtime_user_events (user_id, id),
+    INDEX realtime_event_expiry (created_at),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 -- Typing indicators expire automatically when the user stops typing.
@@ -195,13 +253,8 @@ CREATE TABLE IF NOT EXISTS typing_indicators (
 
 -- Insert sample user
 INSERT INTO users (username, email, password, display_name, bio, work, education, location)
-VALUES ('user1', 'user@example.com', '$2y$10$samplehashedpassword', 'User Name', 
-        'Welcome to SocialVibe! 🚀', 'Tech Company', 'University', 'Cairo, Egypt');
+VALUES ('user1', 'user@example.com', '$2y$10$samplehashedpassword', 'Hive Member',
+        '', '', '', '');
 
 -- Insert sample posts
-INSERT INTO posts (user_id, content) VALUES
-(1, 'Just finished building my first web application! 🚀 The feeling of seeing your code come to life is absolutely incredible. #WebDevelopment #JavaScript'),
-(1, 'Beautiful sunset today 🌅 Sometimes you need to take a break from coding and enjoy nature.'),
-(1, '📚 Learning CSS Grid and Flexbox. Understanding when to use each one can really level up your front-end skills!');
-
 SELECT 'Database setup complete!' AS status;

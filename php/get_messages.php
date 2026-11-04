@@ -97,26 +97,45 @@ try {
     if ($messageIds) {
         $placeholders = implode(',', array_fill(0, count($messageIds), '?'));
         $reactionStmt = $conn->prepare("
-            SELECT message_id, reaction, COUNT(*) AS reaction_count,
-                MAX(user_id = ?) AS reacted_by_me
-            FROM message_reactions
-            WHERE message_id IN ($placeholders)
-            GROUP BY message_id, reaction
-            ORDER BY reaction
+            SELECT reactions.message_id, reactions.reaction, reactions.user_id,
+                users.display_name, users.username
+            FROM message_reactions reactions
+            JOIN users ON users.id = reactions.user_id
+            WHERE reactions.message_id IN ($placeholders)
+            ORDER BY reactions.message_id, reactions.reaction, users.display_name
         ");
-        $reactionStmt->execute(array_merge([$userId], $messageIds));
+        $reactionStmt->execute($messageIds);
         $messageIndexes = [];
         foreach ($messages as $index => $message) {
             $messageIndexes[(int)$message['id']] = $index;
         }
-        foreach ($reactionStmt->fetchAll() as $reaction) {
-            $messageIndex = $messageIndexes[(int)$reaction['message_id']] ?? null;
+        $reactionGroups = [];
+        foreach ($reactionStmt->fetchAll() as $row) {
+            $messageIndex = $messageIndexes[(int)$row['message_id']] ?? null;
             if ($messageIndex === null) continue;
-            $messages[$messageIndex]['reactions'][] = [
-                'reaction' => $reaction['reaction'],
-                'count' => (int)$reaction['reaction_count'],
-                'reacted_by_me' => (bool)$reaction['reacted_by_me']
+            $key = $messageIndex . ':' . $row['reaction'];
+            if (!isset($reactionGroups[$key])) {
+                $reactionGroups[$key] = [
+                    'message_index' => $messageIndex,
+                    'reaction' => $row['reaction'],
+                    'count' => 0,
+                    'reacted_by_me' => false,
+                    'users' => []
+                ];
+            }
+            $reactionGroups[$key]['count']++;
+            $reactionGroups[$key]['reacted_by_me'] =
+                $reactionGroups[$key]['reacted_by_me'] || (int)$row['user_id'] === $userId;
+            $reactionGroups[$key]['users'][] = [
+                'id' => (int)$row['user_id'],
+                'name' => $row['display_name'],
+                'username' => $row['username']
             ];
+        }
+        foreach ($reactionGroups as $reaction) {
+            $messageIndex = $reaction['message_index'];
+            unset($reaction['message_index']);
+            $messages[$messageIndex]['reactions'][] = $reaction;
         }
     }
     $typingStmt = $conn->prepare("

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hive — Settings</title>
+<link rel="stylesheet" href="css/hive-brand.css">
+<style>
+:root {
+    color-scheme: light;
+    --bg: #f3f6f9;
+    --card: #fff;
+    --text: #0f1419;
+    --muted: #536471;
+    --border: #e1e8ed;
+    --hover: #f0f3f6;
+    --primary: #2563eb;
+    --danger: #b42318;
+    --shadow: 0 4px 18px rgba(15, 23, 42, .07);
+}
+body.dark-mode {
+    color-scheme: dark;
+    --bg: #0b0e14;
+    --card: #151921;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --border: #232936;
+    --hover: #1e2430;
+    --primary: #60a5fa;
+    --danger: #fda29b;
+    --shadow: 0 4px 18px rgba(0, 0, 0, .3);
+}
+.topbar .hive-brand { --primary: #2563eb; --accent: #8b5cf6; }
+body.dark-mode .topbar .hive-brand { --primary: #3b82f6; --accent: #a78bfa; }
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+a { color: inherit; text-decoration: none; }
+button, input, select { font: inherit; }
+.topbar {
+    height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 max(20px, calc((100% - 1040px) / 2));
+    background: var(--card);
+    border-bottom: 1px solid var(--border);
+}
+.back-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid color-mix(in srgb, var(--primary) 36%, var(--border));
+    border-radius: 12px;
+    color: var(--primary);
+    background: color-mix(in srgb, var(--primary) 9%, var(--card));
+    transition: background .15s ease, transform .15s ease;
+}
+.back-link:hover { background: color-mix(in srgb, var(--primary) 17%, var(--card)); transform: translateX(-2px); }
+.back-link svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+main { width: min(880px, calc(100% - 32px)); margin: 34px auto 60px; }
+.page-heading { margin: 0 0 5px; font-size: 30px; letter-spacing: -.5px; }
+.page-description { margin: 0 0 24px; color: var(--muted); }
+.settings-card {
+    margin-top: 16px;
+    padding: 22px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+}
+.settings-card h2 { margin: 0; font-size: 19px; }
+.section-description { margin: 5px 0 18px; color: var(--muted); font-size: 13px; }
+.field { display: grid; gap: 6px; margin: 15px 0; }
+.field label { font-size: 13px; font-weight: 700; }
+.field input, .field select {
+    width: 100%;
+    min-height: 42px;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--card);
+    color: var(--text);
+}
+.field select { cursor: pointer; }
+.field input:focus, .field select:focus { outline: 2px solid color-mix(in srgb, var(--primary) 30%, transparent); border-color: var(--primary); }
+.field small { color: var(--muted); }
+.settings-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+}
+.settings-row strong { display: block; font-size: 14px; }
+.settings-row small { display: block; margin-top: 3px; color: var(--muted); }
+.settings-row input[type="checkbox"] {
+    width: 19px;
+    height: 19px;
+    margin: 2px 2px 0 0;
+    flex: 0 0 auto;
+    accent-color: var(--primary);
+}
+.provider-list { display: grid; gap: 10px; }
+.provider-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 13px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+.provider-info { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.provider-icon { width: 24px; height: 24px; flex: 0 0 auto; }
+.provider-state { color: var(--muted); font-size: 13px; }
+.provider-button, .oauth-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 39px;
+    padding: 8px 13px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--card);
+    color: var(--text);
+    font-weight: 700;
+    cursor: pointer;
+}
+.provider-button:hover, .oauth-button:hover { background: var(--hover); }
+.provider-button:disabled, .oauth-button:disabled { opacity: .58; cursor: not-allowed; }
+.oauth-button svg { width: 18px; height: 18px; fill: currentColor; }
+.oauth-signin { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 12px; }
+.form-note { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
+.actions { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
+.save-button {
+    min-height: 42px;
+    padding: 9px 18px;
+    border-radius: 9px;
+    background: var(--primary);
+    color: #fff;
+    font-weight: 750;
+}
+.save-button:hover { filter: brightness(.94); }
+.save-button:disabled { opacity: .65; cursor: wait; }
+#statusMessage { min-height: 22px; color: var(--muted); }
+#statusMessage[data-error="true"] { color: var(--danger); }
+.loading { color: var(--muted); padding: 15px 0; }
+@media (max-width: 560px) {
+    .topbar { padding: 0 16px; }
+    main { margin-top: 24px; }
+    .settings-card { padding: 18px 16px; }
+}
+@media (max-width: 360px) {
+    .topbar .hive-brand .logo-word { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+<header class="topbar">
+    <a class="logo hive-brand" href="index.html" target="_top" aria-label="Hive home">
+        <img src="images/hive-logo.svg" alt="">
+        <span class="logo-word">Hive</span>
+    </a>
+    <a class="back-link" href="index.html" target="_top" aria-label="Back to home" title="Back to home">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 5H20v14H10l-7-7 7-7Z"/><path d="m13 9-4 3 4 3"/></svg>
+    </a>
+</header>
+<main>
+    <h1 class="page-heading">Settings</h1>
+    <p class="page-description">Manage your account, privacy, and notification preferences.</p>
+    <p class="loading" id="loadingMessage" role="status">Loading your settings…</p>
+    <form id="settingsForm" hidden>
+        <section class="settings-card" aria-labelledby="accountHeading">
+            <h2 id="accountHeading">Account management</h2>
+            <p class="section-description">Update the email address used to sign in or change your password.</p>
+            <div class="field">
+                <label for="accountEmail">Email address</label>
+                <input type="email" id="accountEmail" maxlength="100" autocomplete="email" required>
+            </div>
+            <div class="field">
+                <label for="currentPassword">Current password</label>
+                <input type="password" id="currentPassword" autocomplete="current-password">
+                <small>Required only when changing your email address or password.</small>
+            </div>
+            <div class="field">
+                <label for="newPassword">New password</label>
+                <input type="password" id="newPassword" minlength="8" autocomplete="new-password">
+                <small>Leave blank to keep your current password. Use at least 8 characters to change it.</small>
+            </div>
+        </section>
+
+        <section class="settings-card" aria-labelledby="signinHeading">
+            <h2 id="signinHeading">Sign-in options</h2>
+            <p class="section-description">Connect Apple, X, Google, or Facebook to sign in to this Hive account. Providers must be configured by the server administrator.</p>
+            <div class="provider-list" id="providerList" aria-live="polite"></div>
+        </section>
+
+        <section class="settings-card" aria-labelledby="privacyHeading">
+            <h2 id="privacyHeading">Privacy</h2>
+            <p class="section-description">Choose who can discover your profile, see your posts, and view your personal details.</p>
+            <label class="settings-row" for="discoverable">
+                <span><strong>Show my profile in search</strong><small>When off, your profile is omitted from people-search results.</small></span>
+                <input type="checkbox" id="discoverable">
+            </label>
+            <label class="settings-row" for="allowFriendRequests">
+                <span><strong>Allow friend requests</strong><small>When off, new friend requests to your account are declined.</small></span>
+                <input type="checkbox" id="allowFriendRequests">
+            </label>
+            <div class="field">
+                <label for="defaultPostVisibility">Default audience for new posts</label>
+                <select id="defaultPostVisibility">
+                    <option value="public">Everyone</option>
+                    <option value="friends">Friends</option>
+                    <option value="private">Only me</option>
+                </select>
+                <small>Applies to new posts unless a post explicitly chooses another audience.</small>
+            </div>
+            <div class="field">
+                <label for="personalInfoVisibility">Who can see my personal profile details</label>
+                <select id="personalInfoVisibility">
+                    <option value="public">Everyone</option>
+                    <option value="friends">Friends</option>
+                    <option value="private">Only me</option>
+                </select>
+                <small>Controls your bio, workplace, education, location, and relationship status.</small>
+            </div>
+        </section>
+
+        <section class="settings-card" aria-labelledby="notificationsHeading">
+            <h2 id="notificationsHeading">Notifications</h2>
+            <p class="section-description">Choose the activity Hive may notify you about and which browser or email options you prefer.</p>
+            <label class="settings-row" for="notifyFriendRequests">
+                <span><strong>Friend requests</strong><small>Show pending friend requests in your notification menu.</small></span>
+                <input type="checkbox" id="notifyFriendRequests">
+            </label>
+            <label class="settings-row" for="notifyMessages">
+                <span><strong>Unread messages</strong><small>Show unread-message alerts in your notification menu.</small></span>
+                <input type="checkbox" id="notifyMessages">
+            </label>
+            <label class="settings-row" for="notifyReactions">
+                <span><strong>Message reactions</strong><small>Show a browser alert when someone reacts to your message.</small></span>
+                <input type="checkbox" id="notifyReactions">
+            </label>
+            <label class="settings-row" for="notifyCalls">
+                <span><strong>Incoming calls</strong><small>Show a browser alert for an incoming call.</small></span>
+                <input type="checkbox" id="notifyCalls">
+            </label>
+            <label class="settings-row" for="notifyPush">
+                <span><strong>Browser notifications</strong><small>Allows Hive alerts while this site is open. Browser permission is required; this does not enable background push delivery.</small></span>
+                <input type="checkbox" id="notifyPush">
+            </label>
+            <label class="settings-row" for="notifyEmail">
+                <span><strong>Email notification preference</strong><small>Save your preference for email alerts. Email delivery is not configured on this server yet.</small></span>
+                <input type="checkbox" id="notifyEmail">
+            </label>
+        </section>
+        <div class="actions">
+            <button class="save-button" id="saveSettingsButton" type="submit">Save settings</button>
+            <span id="statusMessage" role="status" aria-live="polite"></span>
+        </div>
+    </form>
+</main>
+<script>
+const SETTINGS_API = 'php/account.php?action=settings';
+const preferenceFields = {
+    discoverable: 'discoverable',
+    allowFriendRequests: 'allow_friend_requests',
+    notifyFriendRequests: 'notify_friend_requests',
+    notifyMessages: 'notify_messages',
+    notifyReactions: 'notify_reactions',
+    notifyCalls: 'notify_calls',
+    notifyPush: 'notify_push',
+    notifyEmail: 'notify_email'
+};
+
+if (localStorage.getItem('hive_theme') === 'dark') document.body.classList.add('dark-mode');
+
+async function requestSettings(options = {}) {
+    const response = await fetch(SETTINGS_API, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: options.body ? { 'Content-Type': 'application/json' } : {},
+        ...options
+    });
+    const result = await response.json();
+    if (response.status === 401) {
+        window.top.location.href = 'index.html?auth=1';
+        throw new Error('Please sign in to manage your settings.');
+    }
+    if (!response.ok) throw new Error(result.error || 'Could not save your settings.');
+    return result;
+}
+
+function showStatus(message, isError = false) {
+    const status = document.getElementById('statusMessage');
+    status.textContent = message;
+    status.dataset.error = String(isError);
+}
+
+function providerIcon(provider) {
+    if (provider === 'apple') {
+        return '<svg class="provider-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16.37 12.52c.02 2.22 1.95 2.96 1.97 2.97-.02.05-.31 1.07-1.02 2.12-.62.91-1.26 1.82-2.27 1.84-.99.02-1.31-.59-2.44-.59s-1.49.57-2.43.61c-.98.04-1.72-.99-2.34-1.9-1.27-1.85-2.24-5.22-.93-7.5.65-1.13 1.81-1.85 3.08-1.87.96-.02 1.87.65 2.46.65.59 0 1.69-.8 2.85-.68.48.02 1.84.2 2.71 1.52-.07.04-1.62.95-1.64 2.83ZM14.5 6.93c.51-.62.85-1.49.76-2.35-.74.03-1.64.5-2.17 1.12-.48.55-.9 1.43-.78 2.27.83.06 1.68-.42 2.19-1.04Z"/></svg>';
+    }
+    if (provider === 'x') {
+        return '<svg class="provider-icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M18.9 2H22l-6.78 7.75L23.2 22h-6.25l-4.9-7.36L5.6 22H2.48l7.25-8.29L1.8 2h6.4l4.43 6.77L18.9 2Zm-1.1 18h1.73L7.28 3.89H5.42L17.8 20Z"/></svg>';
+    }
+    if (provider === 'google') {
+        return '<svg class="provider-icon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5h6.7c3.9-3.6 6-8.8 6-14.9Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.8l-6.7-5c-1.9 1.3-4.1 2-6.8 2-5.2 0-9.6-3.5-11.2-8.2H5.9v5.1A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.8 28a12 12 0 0 1 0-7.6v-5.1H5.9a20 20 0 0 0 0 17.8l6.9-5.1Z"/><path fill="#EA4335" d="M24 12.2c3 0 5.7 1 7.8 3.1l5.8-5.8C34.1 6.2 29.5 4 24 4A20 20 0 0 0 5.9 15.3l6.9 5.1c1.6-4.7 6-8.2 11.2-8.2Z"/></svg>';
+    }
+    return '<svg class="provider-icon" viewBox="0 0 24 24" aria-hidden="true" fill="#1877f2"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07c0 6.02 4.39 11 10.13 11.93v-8.43H7.08v-3.5h3.05V9.4c0-3.03 1.79-4.7 4.53-4.7 1.31 0 2.68.24 2.68.24v2.96h-1.51c-1.49 0-1.96.93-1.96 1.88v2.29h3.34l-.53 3.5h-2.81V24C19.61 23.07 24 18.09 24 12.07Z"/></svg>';
+}
+
+function renderProviders(providers = {}) {
+    const list = document.getElementById('providerList');
+    const available = providers.available || {};
+    const connected = providers.connected || {};
+    list.replaceChildren();
+    ['apple', 'x', 'google', 'facebook'].forEach(provider => {
+        const label = {
+            apple: 'Apple',
+            x: 'X (Twitter)',
+            google: 'Google',
+            facebook: 'Facebook'
+        }[provider];
+        const configured = Boolean(available[provider]);
+        const isConnected = Boolean(connected[provider]);
+        const row = document.createElement('div');
+        row.className = 'provider-row';
+        const details = document.createElement('div');
+        details.className = 'provider-info';
+        details.innerHTML = `${providerIcon(provider)}<span><strong>${label}</strong><span class="provider-state">${isConnected ? 'Connected to this Hive account' : configured ? 'Ready to connect' : 'Not configured on this server'}</span></span>`;
+        const button = document.createElement('button');
+        button.className = 'provider-button';
+        button.type = 'button';
+        button.textContent = isConnected ? 'Connected' : configured ? 'Connect' : 'Unavailable';
+        button.disabled = isConnected || !configured;
+        if (configured && !isConnected) {
+            button.addEventListener('click', () => {
+                window.top.location.href = `php/oauth.php?provider=${provider}&action=link`;
+            });
+        }
+        row.append(details, button);
+        list.appendChild(row);
+    });
+}
+
+async function requestBrowserPermission() {
+    const checkbox = document.getElementById('notifyPush');
+    if (!checkbox.checked || typeof Notification === 'undefined') {
+        if (checkbox.checked && typeof Notification === 'undefined') {
+            checkbox.checked = false;
+            showStatus('This browser does not support browser notifications.', true);
+        }
+        return;
+    }
+    if (Notification.permission === 'default') {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') {
+            checkbox.checked = false;
+            showStatus('Allow browser notifications in your browser settings to enable this option.', true);
+        }
+    } else if (Notification.permission !== 'granted') {
+        checkbox.checked = false;
+        showStatus('Allow browser notifications in your browser settings to enable this option.', true);
+    }
+}
+
+async function loadSettings() {
+    try {
+        const result = await requestSettings();
+        document.getElementById('accountEmail').value = result.email || '';
+        Object.entries(preferenceFields).forEach(([elementId, key]) => {
+            document.getElementById(elementId).checked = Boolean(result.preferences[key]);
+        });
+        document.getElementById('defaultPostVisibility').value = result.preferences.default_post_visibility || 'public';
+        document.getElementById('personalInfoVisibility').value = result.preferences.personal_info_visibility || 'public';
+        renderProviders(result.providers);
+        document.getElementById('loadingMessage').hidden = true;
+        document.getElementById('settingsForm').hidden = false;
+        const params = new URLSearchParams(location.search);
+        if (params.has('oauth_error')) {
+            showStatus(params.get('oauth_error'), true);
+            history.replaceState({}, '', location.pathname);
+        } else if (params.has('oauth_linked')) {
+            showStatus(`${params.get('oauth_linked') === 'x' ? 'X (Twitter)' : 'Apple'} account connected.`);
+            history.replaceState({}, '', location.pathname);
+        }
+    } catch (error) {
+        document.getElementById('loadingMessage').textContent = error.message;
+    }
+}
+
+document.getElementById('notifyPush').addEventListener('change', () => {
+    requestBrowserPermission().catch(error => {
+        document.getElementById('notifyPush').checked = false;
+        showStatus(error.message || 'Browser notification permission could not be requested.', true);
+    });
+});
+
+document.getElementById('settingsForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    const button = document.getElementById('saveSettingsButton');
+    button.disabled = true;
+    showStatus('Saving…');
+    const preferences = {};
+    Object.entries(preferenceFields).forEach(([elementId, key]) => {
+        preferences[key] = document.getElementById(elementId).checked;
+    });
+    preferences.default_post_visibility = document.getElementById('defaultPostVisibility').value;
+    preferences.personal_info_visibility = document.getElementById('personalInfoVisibility').value;
+    try {
+        const result = await requestSettings({
+            method: 'POST',
+            body: JSON.stringify({
+                action: 'settings',
+                email: document.getElementById('accountEmail').value.trim(),
+                current_password: document.getElementById('currentPassword').value,
+                new_password: document.getElementById('newPassword').value,
+                preferences
+            })
+        });
+        document.getElementById('accountEmail').value = result.email;
+        document.getElementById('currentPassword').value = '';
+        document.getElementById('newPassword').value = '';
+        showStatus('Settings saved.');
+    } catch (error) {
+        showStatus(error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+});
+
+loadSettings();
+</script>
+</body>
+</html>

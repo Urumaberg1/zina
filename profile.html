@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Connectify — Profile</title>
+<title>Hive — Profile</title>
 <style>
 /* ========== DESIGN TOKENS & THEMING ========== */
 :root {
@@ -221,6 +221,7 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
 .profile-name { font-size: 32px; font-weight: 800; line-height: 1.2; color: var(--text); display: flex; align-items: center; gap: 8px; }
 .verified-icon { width: 22px; height: 22px; fill: var(--primary); }
 .profile-bio { font-size: 15px; color: var(--text-secondary); margin-top: 4px; line-height: 1.45; }
+.profile-bio[hidden], .about-bio[hidden], .about-item[hidden], #panel-about .card-body > .card[hidden] { display: none !important; }
 .profile-stats { font-size: 14.5px; color: var(--text-secondary); margin-top: 8px; font-weight: 600; }
 .profile-stats span { color: var(--primary); font-weight: 700; cursor: pointer; }
 
@@ -237,6 +238,20 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
     font-size: 20px; font-weight: 700; transition: var(--transition);
 }
 .btn-more:hover { background: var(--border); }
+.profile-settings-menu {
+    position: fixed; z-index: 10050; min-width: 220px; padding: 8px;
+    background: var(--card); color: var(--text); border: 1px solid var(--border-light);
+    border-radius: 12px; box-shadow: var(--shadow);
+}
+.profile-settings-menu button {
+    width: 100%; padding: 10px 12px; border: 0; border-radius: 8px;
+    background: transparent; color: inherit; text-align: left; cursor: pointer;
+    display: flex; align-items: center; gap: 9px;
+}
+.profile-settings-menu button svg { width: 18px; height: 18px; fill: currentColor; flex: 0 0 auto; }
+.profile-settings-menu button:hover { background: var(--hover-bg); }
+.profile-settings-menu button svg { width: 18px; height: 18px; fill: currentColor; flex: 0 0 auto; }
+body.in-app-frame #fixedCalcWrapper { display: none !important; }
 
 /* ========== PROFILE TABS ========== */
 .profile-tabs-wrap {
@@ -288,14 +303,6 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
 .about-bio { font-size: 14.5px; color: var(--text); text-align: center; margin-bottom: 16px; line-height: 1.5; }
 .about-item { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 14.5px; color: var(--text); }
 .about-icon { font-size: 20px; }
-
-/* Photos Grid */
-.photos-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; padding: 0 20px 20px; }
-.photo-thumb {
-    aspect-ratio: 1; border-radius: var(--radius-sm); object-fit: cover;
-    width: 100%; cursor: pointer; transition: transform 0.2s, opacity 0.2s;
-}
-.photo-thumb:hover { opacity: 0.85; transform: scale(1.03); }
 
 /* Friends Grid */
 .friends-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; padding: 0 20px 20px; }
@@ -452,10 +459,12 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
     border-radius: 9999px;
     font-size: 14px;
     font-weight: 700;
-    cursor: pointer;
+    cursor: grab;
+    touch-action: none;
     box-shadow: 0 8px 24px rgba(37, 99, 235, 0.45);
     transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
 }
+.calc-launcher-btn:active { cursor: grabbing; }
 .calc-launcher-btn:hover {
     transform: translateY(-2px) scale(1.05);
     box-shadow: 0 12px 30px rgba(37, 99, 235, 0.55);
@@ -769,9 +778,9 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
         <button class="nav-icon-btn" id="profileThemeToggleBtn" onclick="toggleDarkMode()" title="Toggle White/Dark Mode">
             <svg id="profileThemeIcon" viewBox="0 0 24 24"><path d="M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9 9-4.03 9-9c0-.46-.04-.92-.1-1.36-.98 1.37-2.58 2.26-4.4 2.26-2.98 0-5.4-2.42-5.4-5.4 0-1.81.89-3.42 2.26-4.4-.44-.06-.9-.1-1.36-.1z"/></svg>
         </button>
-        <a href="index.html" class="nav-icon-btn" title="Notifications">
+        <button type="button" class="nav-icon-btn" onclick="openProfileNotifications()" title="Notifications" aria-label="Notifications">
             <svg viewBox="0 0 24 24"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
-        </a>
+        </button>
         <img class="user-pic" id="navAvatarPic" src="" alt="Profile" onclick="location.href='profile.html'" title="My Profile (Click to reload)" style="cursor:pointer;border:2px solid var(--primary);">
     </div>
 </nav>
@@ -798,26 +807,25 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
         </div>
         <div class="profile-info">
             <div class="profile-name">
-                <span id="profileName">User Name</span>
+                <span id="profileName">Guest</span>
                 <svg class="verified-icon" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
             </div>
-            <div class="profile-bio" id="profileBio">Welcome to my Connectify profile!</div>
+            <div class="profile-bio" id="profileBio" hidden></div>
             <div class="profile-stats">
                 <span id="postCount">0</span> Posts · 
-                <span onclick="switchTab('friends')"><strong id="friendsCount">8</strong> Friends</span> · 
-                <span onclick="switchTab('photos')">312 Photos</span>
+                <span onclick="switchTab('friends')"><strong id="friendsCount">0</strong> Friends</span>
             </div>
         </div>
         <div class="profile-actions">
             <div id="otherProfileActions" style="display:none;"></div>
-            <button class="btn-edit-profile" onclick="openEditModal()">
+            <button class="btn-edit-profile" onclick="openEditModal('profile')">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1.003 1.003 0 000-1.42l-2.34-2.33a1.003 1.003 0 00-1.42 0l-1.83 1.83 3.75 3.75 1.84-1.83z"/></svg>
                 Edit Profile
             </button>
             <button class="btn-edit-profile" style="background:var(--hover-bg);color:var(--text);box-shadow:none;" onclick="toggleCalculator()" title="Open Web Calculator">
                 🧮 Calculator
             </button>
-            <button class="btn-more" onclick="toast('Profile link copied to clipboard! 📋')" title="Copy link">⋯</button>
+            <button class="btn-more" type="button" onclick="openProfileSettings(this)" title="Profile settings" aria-label="Profile settings" aria-haspopup="menu" aria-expanded="false">⋯</button>
         </div>
     </div>
 </div>
@@ -828,7 +836,6 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
         <div class="profile-tab active" data-tab="posts" onclick="switchTab('posts')">Posts</div>
         <div class="profile-tab" data-tab="about" onclick="switchTab('about')">About</div>
         <div class="profile-tab" data-tab="friends" onclick="switchTab('friends')">Friends</div>
-        <div class="profile-tab" data-tab="photos" onclick="switchTab('photos')">Photos</div>
     </div>
 </div>
 
@@ -838,24 +845,19 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
         <section class="side-panel">
             <div class="side-panel-title">Intro</div>
             <div class="side-panel-content">
-                <div class="about-bio" id="aboutBio">Full-Stack Web Developer & Designer</div>
-                <div class="about-item"><span class="about-icon">💼</span><span>Works at <strong id="aboutWork">Tech Solutions Inc.</strong></span></div>
-                <div class="about-item"><span class="about-icon">🎓</span><span>Studied at <strong id="aboutEdu">Cairo University</strong></span></div>
-                <div class="about-item"><span class="about-icon">📍</span><span>Lives in <strong id="aboutLocation">Cairo, Egypt</strong></span></div>
-                <div class="about-item"><span class="about-icon">❤️</span><span id="aboutRelationship">Single</span></div>
-                <button class="btn-edit-profile" style="width:100%;justify-content:center;margin-top:14px;background:var(--hover-bg);color:var(--text);box-shadow:none;" onclick="openEditModal()">Edit Details</button>
+                <div class="about-bio" id="aboutBio" hidden></div>
+                <div class="about-item" hidden><span class="about-icon">💼</span><span>Works at <strong id="aboutWork"></strong></span></div>
+                <div class="about-item" hidden><span class="about-icon">🎓</span><span>Studied at <strong id="aboutEdu"></strong></span></div>
+                <div class="about-item" hidden><span class="about-icon">📍</span><span>Lives in <strong id="aboutLocation"></strong></span></div>
+                <div class="about-item" hidden><span class="about-icon">❤️</span><span id="aboutRelationship"></span></div>
+                <button class="btn-edit-profile" style="width:100%;justify-content:center;margin-top:14px;background:var(--hover-bg);color:var(--text);box-shadow:none;" onclick="openEditModal('details')">Edit Details</button>
             </div>
-        </section>
-
-        <section class="side-panel">
-            <div class="side-panel-title" style="display:flex;justify-content:space-between;align-items:center;">Photos <button class="card-link" onclick="switchTab('photos')">See All</button></div>
-            <div class="photos-grid" id="sidePhotosGrid" style="padding-top:12px;"></div>
         </section>
 
         <section class="side-panel">
             <div class="side-panel-title" style="display:flex;justify-content:space-between;align-items:center;">Friends <button class="card-link" onclick="switchTab('friends')">See All</button></div>
             <div class="side-panel-content" style="padding-top:4px;">
-                <div style="font-size:13.5px;color:var(--text-secondary);margin-bottom:10px;"><span id="sideFriendsCount">8</span> friends</div>
+                <div style="font-size:13.5px;color:var(--text-secondary);margin-bottom:10px;"><span id="sideFriendsCount">0</span> friends</div>
                 <div class="friends-grid" id="sideFriendsGrid"></div>
             </div>
         </section>
@@ -878,23 +880,23 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
 <!-- ========== TAB: ABOUT ========== -->
 <div class="profile-content tab-panel" id="panel-about">
     <div class="card" style="width:100%;">
-        <div class="card-header"><h2 class="card-title">About Overview</h2><button class="btn-edit-profile" onclick="openEditModal()">Edit Information</button></div>
+        <div class="card-header"><h2 class="card-title">About Overview</h2><button class="btn-edit-profile" onclick="openEditModal('details')">Edit Information</button></div>
         <div class="card-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
-            <div class="card card-pad">
+            <div class="card card-pad" hidden>
                 <h4 style="margin-bottom:8px;">💼 Work & Careers</h4>
-                <div class="about-item"><span>🏢 Works as Full-Stack Engineer at <strong id="aboutFullWork">Tech Solutions Inc.</strong></span></div>
+                <div class="about-item"><span>🏢 Works at <strong id="aboutFullWork"></strong></span></div>
             </div>
-            <div class="card card-pad">
+            <div class="card card-pad" hidden>
                 <h4 style="margin-bottom:8px;">🎓 Education</h4>
-                <div class="about-item"><span>🎓 Studied Computer Science at <strong id="aboutFullEdu">Cairo University</strong></span></div>
+                <div class="about-item"><span>🎓 Studied at <strong id="aboutFullEdu"></strong></span></div>
             </div>
-            <div class="card card-pad">
+            <div class="card card-pad" hidden>
                 <h4 style="margin-bottom:8px;">📍 Places Lived</h4>
-                <div class="about-item"><span>🏠 Lives in <strong id="aboutFullLoc">Cairo, Egypt</strong></span></div>
+                <div class="about-item"><span>🏠 Lives in <strong id="aboutFullLoc"></strong></span></div>
             </div>
-            <div class="card card-pad">
+            <div class="card card-pad" hidden>
                 <h4 style="margin-bottom:8px;">❤️ Basic Info</h4>
-                <div class="about-item"><span id="aboutFullRel">Relationship: Single</span></div>
+                <div class="about-item"><span id="aboutFullRel"></span></div>
             </div>
         </div>
     </div>
@@ -903,20 +905,8 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
 <!-- ========== TAB: FRIENDS ========== -->
 <div class="profile-content tab-panel" id="panel-friends">
     <div class="card" style="width:100%;">
-        <div class="card-header"><h2 class="card-title">All Friends (<span id="friendsTabCount">8</span>)</h2></div>
+        <div class="card-header"><h2 class="card-title">All Friends (<span id="friendsTabCount">0</span>)</h2></div>
         <div class="card-body" id="friendsTabGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;"></div>
-    </div>
-</div>
-
-<!-- ========== TAB: PHOTOS ========== -->
-<div class="profile-content tab-panel" id="panel-photos">
-    <div class="card" style="width:100%;">
-        <div class="card-header">
-            <h2 class="card-title">Photo Gallery</h2>
-            <button class="btn-edit-profile" onclick="document.getElementById('galleryUpload').click()">+ Upload Photo</button>
-            <input type="file" id="galleryUpload" accept="image/*" style="display:none" onchange="uploadToGallery(event)">
-        </div>
-        <div class="card-body" id="photosTabGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;"></div>
     </div>
 </div>
 
@@ -924,40 +914,41 @@ body.dark-mode.profile-effect-frost { --profile-page-background: #121b25; }
 <div class="modal-overlay" id="editModal">
     <div class="modal">
         <div class="modal-header">
-            <h2 class="modal-title">Edit Profile Information</h2>
+            <h2 class="modal-title" id="editModalTitle">Edit Profile</h2>
             <button class="modal-close" onclick="closeModal('editModal')">✕</button>
         </div>
         <div class="modal-body">
-            <div class="modal-field">
+            <div class="modal-field edit-profile-field">
                 <label>Display Name</label>
                 <input type="text" id="editName">
             </div>
-            <div class="modal-field">
+            <div class="modal-field edit-profile-field">
                 <label>Bio</label>
                 <textarea id="editBio" rows="2"></textarea>
             </div>
-            <div class="modal-field">
-                <label>Workplace</label>
+            <div class="modal-field edit-details-field">
+                <label>Works at</label>
                 <input type="text" id="editWork">
             </div>
-            <div class="modal-field">
-                <label>Education</label>
+            <div class="modal-field edit-details-field">
+                <label>Studied at</label>
                 <input type="text" id="editEdu">
             </div>
-            <div class="modal-field">
-                <label>Location</label>
+            <div class="modal-field edit-details-field">
+                <label>Lives in</label>
                 <input type="text" id="editLocation">
             </div>
-            <div class="modal-field">
+            <div class="modal-field edit-details-field">
                 <label>Relationship Status</label>
                 <select id="editRelationship" style="width:100%;padding:10px;border-radius:8px;border:1.5px solid var(--border);background:var(--card);color:var(--text);">
-                    <option>Single</option>
-                    <option>In a relationship</option>
-                    <option>Engaged</option>
-                    <option>Married</option>
+                    <option value="">Not specified</option>
+                    <option value="Single">Single</option>
+                    <option value="In a relationship">In a relationship</option>
+                    <option value="Engaged">Engaged</option>
+                    <option value="Married">Married</option>
                 </select>
             </div>
-            <div class="modal-field">
+            <div class="modal-field edit-profile-field">
                 <label for="editProfileEffect">Profile effect</label>
                 <select id="editProfileEffect" style="width:100%;padding:10px;border-radius:8px;border:1.5px solid var(--border);background:var(--card);color:var(--text);">
                     <option value="none">None</option>
@@ -1111,7 +1102,7 @@ const POSTS_KEY = 'socialvibe_posts';
 const PROFILE_KEY = 'socialvibe_profile';
 const USERS_KEY = 'socialvibe_users';
 const COVER_KEY = 'socialvibe_cover';
-const THEME_KEY = 'connectify_theme';
+const THEME_KEY = 'hive_theme';
 const ACCOUNT_API = 'php/account.php';
 const DEFAULT_AVATAR = 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80';
 const PROFILE_EFFECTS = ['aurora', 'neon', 'sunset', 'ocean', 'galaxy', 'emerald', 'rose', 'ember', 'prism', 'frost'];
@@ -1131,6 +1122,7 @@ async function profileApi(endpoint, options = {}) {
     const response = await fetch(`php/${endpoint}.php${options.query || ''}`, {
         method,
         credentials: 'same-origin',
+        cache: 'no-store',
         headers: method === 'GET' ? {} : { 'Content-Type': 'application/json' },
         body: method === 'GET' ? undefined : JSON.stringify(options.body || {})
     });
@@ -1138,7 +1130,7 @@ async function profileApi(endpoint, options = {}) {
     try {
         result = await response.json();
     } catch (error) {
-        throw new Error('Connectify could not read the response from its PHP service.');
+        throw new Error('Hive could not read the response from its PHP service.');
     }
     if (!response.ok) throw new Error(result.error || 'The request could not be completed.');
     return result;
@@ -1200,23 +1192,14 @@ async function refreshProfilePosts({ append = false } = {}) {
 }
 
 const DEFAULT_ME = {
-    name: "User Name",
-    bio: "Full-Stack Web Developer & Designer 🚀",
+    name: "Guest",
+    bio: "",
     avatar: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
-    work: "Tech Solutions Inc.",
-    education: "Cairo University",
-    location: "Cairo, Egypt",
-    relationship: "Single"
+    work: "",
+    education: "",
+    location: "",
+    relationship: ""
 };
-
-const SAMPLE_GALLERY = [
-    "https://images.unsplash.com/photo-1498050108023-c5249f4df085?w=500&auto=format&fit=crop&q=80",
-    "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=500&auto=format&fit=crop&q=80",
-    "https://images.unsplash.com/photo-1555066931-4365d14bab8c?w=500&auto=format&fit=crop&q=80",
-    "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=500&auto=format&fit=crop&q=80",
-    "https://images.unsplash.com/photo-1581291518655-9523c93269c3?w=500&auto=format&fit=crop&q=80",
-    "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=500&auto=format&fit=crop&q=80"
-];
 
 function initTheme() {
     const cur = localStorage.getItem(THEME_KEY) || 'light';
@@ -1241,6 +1224,68 @@ function toggleDarkMode() {
     const isDark = document.body.classList.contains('dark-mode');
     applyTheme(isDark ? 'light' : 'dark');
     toast(`Switched to ${isDark ? 'White' : 'Dark'} Mode 🌓`);
+}
+
+let profileSettingsCleanup = null;
+
+function closeProfileSettingsMenu() {
+    if (profileSettingsCleanup) {
+        profileSettingsCleanup();
+        profileSettingsCleanup = null;
+    }
+}
+
+function openProfileSettings(button) {
+    closeProfileSettingsMenu();
+    const menu = document.createElement('div');
+    menu.className = 'profile-settings-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Profile settings');
+    menu.innerHTML = `
+        <button type="button" role="menuitem" data-setting="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7.49 7.49 0 000-1.88l2.03-1.58a.5.5 0 00.12-.64l-1.92-3.32a.5.5 0 00-.61-.22l-2.39.96a7.28 7.28 0 00-1.63-.94l-.36-2.54A.49.49 0 0013.89 2h-3.78a.49.49 0 00-.49.42L9.26 4.96c-.59.23-1.14.55-1.63.94l-2.39-.96a.5.5 0 00-.61.22L2.71 8.48a.5.5 0 00.12.64l2.03 1.58a7.49 7.49 0 000 1.88l-2.03 1.58a.5.5 0 00-.12.64l1.92 3.32a.5.5 0 00.61.22l2.39-.96c.49.39 1.04.71 1.63.94l.36 2.54a.49.49 0 00.49.42h3.78a.49.49 0 00.49-.42l.36-2.54c.59-.23 1.14-.55 1.63-.94l2.39.96a.5.5 0 00.61-.22l1.92-3.32a.5.5 0 00-.12-.64l-2.03-1.58zM12 15.5a3.5 3.5 0 110-7 3.5 3.5 0 010 7z"/></svg> Settings</button>
+        <button type="button" role="menuitem" data-setting="copy">Copy profile link</button>
+    `;
+    document.body.appendChild(menu);
+    const bounds = button.getBoundingClientRect();
+    const menuBounds = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(8, Math.min(bounds.right - menuBounds.width, window.innerWidth - menuBounds.width - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(bounds.bottom + 8, window.innerHeight - menuBounds.height - 8))}px`;
+    button.setAttribute('aria-expanded', 'true');
+    menu.querySelector('button')?.focus();
+
+    const dismiss = () => {
+        menu.remove();
+        button.setAttribute('aria-expanded', 'false');
+        document.removeEventListener('pointerdown', closeOnOutsidePointer);
+        document.removeEventListener('keydown', closeOnEscape);
+        profileSettingsCleanup = null;
+    };
+    const closeOnOutsidePointer = event => {
+        if (!menu.contains(event.target) && event.target !== button) dismiss();
+    };
+    const closeOnEscape = event => {
+        if (event.key === 'Escape') {
+            dismiss();
+            button.focus();
+        }
+    };
+    profileSettingsCleanup = dismiss;
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    menu.addEventListener('click', async event => {
+        const action = event.target.closest('[data-setting]')?.dataset.setting;
+        if (!action) return;
+        dismiss();
+        if (action === 'settings') location.href = 'settings.html';
+        if (action === 'copy') {
+            try {
+                await navigator.clipboard.writeText(location.href);
+                toast('Profile link copied to clipboard.');
+            } catch (error) {
+                toast(`Could not copy the profile link: ${error.message || 'clipboard access is unavailable.'}`);
+            }
+        }
+    });
 }
 
 function getProfile() {
@@ -1270,15 +1315,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     initCalc();
     try {
         const requestedId = new URLSearchParams(location.search).get('user_id');
-        const accountResult = await fetch(`${ACCOUNT_API}?action=me`, { credentials: 'same-origin' }).then(response => response.json());
+        const accountResult = await fetch(`${ACCOUNT_API}?action=me`, {
+            credentials: 'same-origin',
+            cache: 'no-store'
+        }).then(response => response.json());
         viewerAccount = accountResult.user;
-        if (!requestedId && !viewerAccount) {
-            location.href = 'index.html?auth=1';
+        if (!viewerAccount) {
+            window.top.location.replace('index.html?auth=1');
             return;
         }
         const profileResult = await fetch(
             `php/profile.php${requestedId ? `?user_id=${encodeURIComponent(requestedId)}` : ''}`,
-            { credentials: 'same-origin' }
+            { credentials: 'same-origin', cache: 'no-store' }
         ).then(async response => {
             const result = await response.json();
             if (!response.ok) throw new Error(result.error || 'Could not load this profile.');
@@ -1291,26 +1339,31 @@ document.addEventListener('DOMContentLoaded', async () => {
             id: String(friend.id),
             username: friend.username,
             name: friend.display_name,
-            role: friend.work || 'Connectify member',
+            role: friend.work || 'Hive member',
             avatar: friend.avatar || DEFAULT_AVATAR,
             location: friend.location || ''
         }));
         if (isOwnProfile) {
-            const me = getProfile();
+            const me = { ...DEFAULT_ME, ...getProfile() };
             me.name = profileAccount.display_name;
             me.username = profileAccount.username;
             me.userId = profileAccount.id;
             me.bio = profileAccount.bio || '';
             me.avatar = profileAccount.avatar || DEFAULT_AVATAR;
             me.work = profileAccount.work || '';
+            me.education = profileAccount.education || '';
             me.location = profileAccount.location || '';
+            me.relationship = profileAccount.relationship || '';
             saveProfile(me);
-            const friendsResult = await fetch(`${ACCOUNT_API}?action=friends`, { credentials: 'same-origin' }).then(response => response.json());
+            const friendsResult = await fetch(`${ACCOUNT_API}?action=friends`, {
+                credentials: 'same-origin',
+                cache: 'no-store'
+            }).then(response => response.json());
             const friends = (friendsResult.friends || []).filter(friend => friend.friendship_status === 'accepted').map(friend => ({
                 id: String(friend.id),
                 username: friend.username,
                 name: friend.display_name,
-                role: friend.work || 'Connectify member',
+                role: friend.work || 'Hive member',
                 avatar: friend.avatar || DEFAULT_AVATAR,
                 location: friend.location || ''
             }));
@@ -1325,8 +1378,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderSideGrids();
     renderUserPosts();
     renderedProfilePostsSignature = JSON.stringify(databasePosts);
-    renderGallery();
     profilePostsPoller = setInterval(refreshProfilePostsInBackground, 2000);
+});
+
+window.addEventListener('pageshow', event => {
+    if (event.persisted) location.reload();
 });
 
 async function refreshProfilePostsInBackground() {
@@ -1361,12 +1417,16 @@ async function refreshProfilePostsInBackground() {
 }
 
 function updateUI() {
-    const storedProfile = getProfile();
+    const storedProfile = { ...DEFAULT_ME, ...getProfile() };
     const me = {
         ...storedProfile,
-        name: profileAccount.display_name,
+        name: profileAccount.display_name || 'Guest',
         username: profileAccount.username,
         bio: profileAccount.bio || '',
+        work: profileAccount.work || '',
+        education: profileAccount.education || '',
+        location: profileAccount.location || '',
+        relationship: profileAccount.relationship || '',
         avatar: profileAccount.avatar || DEFAULT_AVATAR,
         cover_photo: profileAccount.cover_photo || ''
     };
@@ -1383,17 +1443,29 @@ function updateUI() {
     applyProfileEffect(profileAccount.profile_effect);
 
     document.getElementById('profileName').textContent = me.name;
-    document.getElementById('profileBio').textContent = me.bio;
-    document.getElementById('aboutBio').textContent = me.bio;
+    const profileBio = document.getElementById('profileBio');
+    profileBio.textContent = me.bio;
+    profileBio.hidden = !me.bio;
+    const aboutBio = document.getElementById('aboutBio');
+    aboutBio.textContent = me.bio;
+    aboutBio.hidden = !me.bio;
     document.getElementById('aboutWork').textContent = me.work;
     document.getElementById('aboutEdu').textContent = me.education;
     document.getElementById('aboutLocation').textContent = me.location;
-    document.getElementById('aboutRelationship').textContent = me.relationship || 'Single';
+    document.getElementById('aboutRelationship').textContent = me.relationship;
+    document.getElementById('aboutWork').closest('.about-item').hidden = !me.work;
+    document.getElementById('aboutEdu').closest('.about-item').hidden = !me.education;
+    document.getElementById('aboutLocation').closest('.about-item').hidden = !me.location;
+    document.getElementById('aboutRelationship').closest('.about-item').hidden = !me.relationship;
 
     document.getElementById('aboutFullWork').textContent = me.work;
     document.getElementById('aboutFullEdu').textContent = me.education;
     document.getElementById('aboutFullLoc').textContent = me.location;
-    document.getElementById('aboutFullRel').textContent = "Relationship: " + (me.relationship || 'Single');
+    document.getElementById('aboutFullRel').textContent = me.relationship ? `Relationship: ${me.relationship}` : '';
+    document.getElementById('aboutFullWork').closest('.card').hidden = !me.work;
+    document.getElementById('aboutFullEdu').closest('.card').hidden = !me.education;
+    document.getElementById('aboutFullLoc').closest('.card').hidden = !me.location;
+    document.getElementById('aboutFullRel').closest('.card').hidden = !me.relationship;
 
     document.getElementById('postCount').textContent = posts.length;
     document.getElementById('friendsCount').textContent = profileAccount.friends_count ?? members.length;
@@ -1436,9 +1508,7 @@ function updateUI() {
             </button>
         `;
     }
-    if (!isOwnProfile) {
-        document.title = `${profileAccount.display_name} — Connectify`;
-    }
+    document.title = isOwnProfile ? 'Hive — Profile' : `${profileAccount.display_name} — Hive`;
 }
 
 function applyProfileEffect(effect) {
@@ -1465,13 +1535,6 @@ function renderSideGrids() {
         `).join('');
     }
 
-    const sidePhotos = document.getElementById('sidePhotosGrid');
-    if (sidePhotos) {
-        sidePhotos.innerHTML = SAMPLE_GALLERY.slice(0, 6).map(p => `
-            <img class="photo-thumb" src="${p}" onclick="openLightbox('${p}')" alt="Photo">
-        `).join('');
-    }
-
     const friendsTabGrid = document.getElementById('friendsTabGrid');
     if (friendsTabGrid) {
         friendsTabGrid.innerHTML = members.map(m => `
@@ -1489,29 +1552,8 @@ function viewMemberProfile(userId) {
     location.href = `profile.html?user_id=${encodeURIComponent(userId)}`;
 }
 
-function renderGallery() {
-    const grid = document.getElementById('photosTabGrid');
-    if (!grid) return;
-    grid.innerHTML = SAMPLE_GALLERY.map(p => `
-        <img src="${p}" style="width:100%;height:180px;border-radius:12px;object-fit:cover;cursor:pointer;" onclick="openLightbox('${p}')">
-    `).join('');
-}
-
-function uploadToGallery(e) {
-    const file = e.target.files[0];
-    if (!file) return;
-    const r = new FileReader();
-    r.onload = (ev) => {
-        SAMPLE_GALLERY.unshift(ev.target.result);
-        renderGallery();
-        renderSideGrids();
-        toast('Photo added to gallery! 📸');
-    };
-    r.readAsDataURL(file);
-}
-
 function renderUserPosts(appendFrom = null) {
-    const me = getProfile();
+    const me = { ...DEFAULT_ME, ...getProfile() };
     const myPosts = getPosts();
     const feed = document.getElementById('postsFeed');
     if (!feed) return;
@@ -1693,18 +1735,23 @@ async function deleteProfilePost(id) {
 }
 
 // Modals
-function openEditModal() {
+let activeProfileEditSection = 'profile';
+
+function openEditModal(section = 'profile') {
     if (!isOwnProfile) {
         toast('You can only edit your own profile.');
         return;
     }
+    activeProfileEditSection = section === 'details' ? 'details' : 'profile';
     const me = {
+        ...DEFAULT_ME,
         ...getProfile(),
         name: profileAccount.display_name,
         bio: profileAccount.bio || '',
         work: profileAccount.work || '',
         education: profileAccount.education || '',
         location: profileAccount.location || '',
+        relationship: profileAccount.relationship || '',
         avatar: profileAccount.avatar || DEFAULT_AVATAR
     };
     document.getElementById('editName').value = me.name;
@@ -1712,10 +1759,14 @@ function openEditModal() {
     document.getElementById('editWork').value = me.work;
     document.getElementById('editEdu').value = me.education;
     document.getElementById('editLocation').value = me.location;
-    document.getElementById('editRelationship').value = me.relationship || 'Single';
+    document.getElementById('editRelationship').value = me.relationship;
     document.getElementById('editProfileEffect').value = PROFILE_EFFECTS.includes(profileAccount.profile_effect)
         ? profileAccount.profile_effect
         : 'none';
+    const editingDetails = activeProfileEditSection === 'details';
+    document.getElementById('editModalTitle').textContent = editingDetails ? 'Edit Intro Details' : 'Edit Profile';
+    document.querySelectorAll('.edit-profile-field').forEach(field => { field.hidden = editingDetails; });
+    document.querySelectorAll('.edit-details-field').forEach(field => { field.hidden = !editingDetails; });
     openModal('editModal');
 }
 
@@ -1724,16 +1775,29 @@ async function saveProfileChanges() {
         toast('You can only edit your own profile.');
         return;
     }
-    const me = getProfile();
+    const me = {
+        ...DEFAULT_ME,
+        ...getProfile(),
+        name: profileAccount.display_name || '',
+        bio: profileAccount.bio || '',
+        work: profileAccount.work || '',
+        education: profileAccount.education || '',
+        location: profileAccount.location || '',
+        relationship: profileAccount.relationship || '',
+        avatar: profileAccount.avatar || DEFAULT_AVATAR
+    };
     const updated = {
         ...me,
-        name: document.getElementById('editName').value.trim() || me.name,
-        bio: document.getElementById('editBio').value.trim(),
-        work: document.getElementById('editWork').value.trim(),
-        education: document.getElementById('editEdu').value.trim(),
-        location: document.getElementById('editLocation').value.trim(),
-        relationship: document.getElementById('editRelationship').value,
-        profile_effect: document.getElementById('editProfileEffect').value
+        ...(activeProfileEditSection === 'details' ? {
+            work: document.getElementById('editWork').value.trim(),
+            education: document.getElementById('editEdu').value.trim(),
+            location: document.getElementById('editLocation').value.trim(),
+            relationship: document.getElementById('editRelationship').value
+        } : {
+            name: document.getElementById('editName').value.trim() || me.name,
+            bio: document.getElementById('editBio').value.trim(),
+            profile_effect: document.getElementById('editProfileEffect').value
+        })
     };
     try {
         const response = await fetch('php/profile.php', {
@@ -1747,6 +1811,7 @@ async function saveProfileChanges() {
                 work: updated.work,
                 education: updated.education,
                 location: updated.location,
+                relationship: updated.relationship,
                 profile_effect: updated.profile_effect
             })
         });
@@ -1754,6 +1819,16 @@ async function saveProfileChanges() {
         if (!response.ok) throw new Error(result.error || 'Could not save your profile.');
         saveProfile(updated);
         profileAccount = { ...profileAccount, ...result.user };
+        saveProfile({
+            ...getProfile(),
+            name: profileAccount.display_name,
+            bio: profileAccount.bio || '',
+            work: profileAccount.work || '',
+            education: profileAccount.education || '',
+            location: profileAccount.location || '',
+            relationship: profileAccount.relationship || '',
+            profile_effect: profileAccount.profile_effect || 'none'
+        });
         closeModal('editModal');
         updateUI();
         toast('Profile updated successfully! ✨');
@@ -1871,6 +1946,17 @@ function openChat(userId) {
     location.href = `index.html?auth=1&chat=${encodeURIComponent(userId)}&fullscreen=1`;
 }
 
+function openProfileNotifications() {
+    if (window.parent !== window) {
+        window.parent.postMessage(
+            { type: 'hive-open-notifications' },
+            location.origin === 'null' ? '*' : location.origin
+        );
+        return;
+    }
+    location.href = 'index.html?notifications=1';
+}
+
 function openLightbox(src) {
     document.getElementById('lightboxImg').src = src;
     openModal('lightboxModal');
@@ -1906,9 +1992,93 @@ function initCalc() {
         if (stored) calcHistory = JSON.parse(stored);
     } catch(e) {}
     renderCalcHistory();
+    initCalculatorLauncherDrag();
+}
+
+if (window.parent !== window) document.body.classList.add('in-app-frame');
+
+const CALCULATOR_POSITION_KEY = 'hive_calc_launcher_position';
+let calcLauncherDragState = null;
+let calcLauncherDragged = false;
+
+function initCalculatorLauncherDrag() {
+    const wrapper = document.getElementById('fixedCalcWrapper');
+    const launcher = document.getElementById('calcLauncherBtn');
+    if (!wrapper || !launcher || launcher.dataset.draggable === 'true') return;
+    launcher.dataset.draggable = 'true';
+    try {
+        const saved = JSON.parse(localStorage.getItem(CALCULATOR_POSITION_KEY) || 'null');
+        if (Number.isFinite(saved?.left) && Number.isFinite(saved?.top)) {
+            setCalculatorLauncherPosition(saved.left, saved.top);
+        }
+    } catch (error) {
+        console.warn('Saved calculator position could not be loaded:', error);
+    }
+
+    launcher.addEventListener('pointerdown', event => {
+        if (event.button !== 0) return;
+        const rect = wrapper.getBoundingClientRect();
+        calcLauncherDragState = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, left: rect.left, top: rect.top, moved: false };
+        launcher.setPointerCapture(event.pointerId);
+    });
+    launcher.addEventListener('pointermove', event => {
+        if (!calcLauncherDragState || calcLauncherDragState.pointerId !== event.pointerId) return;
+        const deltaX = event.clientX - calcLauncherDragState.x;
+        const deltaY = event.clientY - calcLauncherDragState.y;
+        if (!calcLauncherDragState.moved && Math.hypot(deltaX, deltaY) < 5) return;
+        calcLauncherDragState.moved = true;
+        event.preventDefault();
+        setCalculatorLauncherPosition(calcLauncherDragState.left + deltaX, calcLauncherDragState.top + deltaY);
+    });
+    const finishDrag = event => {
+        if (!calcLauncherDragState || calcLauncherDragState.pointerId !== event.pointerId) return;
+        if (calcLauncherDragState.moved) {
+            const rect = wrapper.getBoundingClientRect();
+            try {
+                localStorage.setItem(CALCULATOR_POSITION_KEY, JSON.stringify({ left: rect.left, top: rect.top }));
+            } catch (error) {
+                console.warn('Calculator position could not be saved:', error);
+            }
+            calcLauncherDragged = true;
+        }
+        calcLauncherDragState = null;
+    };
+    launcher.addEventListener('pointerup', finishDrag);
+    launcher.addEventListener('pointercancel', finishDrag);
+    launcher.addEventListener('click', event => {
+        if (!calcLauncherDragged) return;
+        calcLauncherDragged = false;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }, true);
+    window.addEventListener('resize', () => {
+        const rect = wrapper.getBoundingClientRect();
+        setCalculatorLauncherPosition(rect.left, rect.top);
+    });
+}
+
+function setCalculatorLauncherPosition(left, top) {
+    const wrapper = document.getElementById('fixedCalcWrapper');
+    if (!wrapper) return;
+    const maxLeft = Math.max(0, window.innerWidth - wrapper.offsetWidth);
+    const maxTop = Math.max(0, window.innerHeight - wrapper.offsetHeight);
+    wrapper.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
+    wrapper.style.top = `${Math.max(0, Math.min(top, maxTop))}px`;
+    wrapper.style.right = 'auto';
+    wrapper.style.bottom = 'auto';
 }
 
 function toggleCalculator() {
+    if (window.parent !== window) {
+        try {
+            if (typeof window.parent.toggleCalculator === 'function') {
+                window.parent.toggleCalculator();
+                return;
+            }
+        } catch (error) {
+            console.warn('Could not open the shared calculator:', error);
+        }
+    }
     const win = document.getElementById('calculatorWindow');
     if (!win) return;
     const isHidden = win.style.display === 'none' || win.style.display === '';

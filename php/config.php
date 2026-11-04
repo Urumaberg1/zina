@@ -34,6 +34,21 @@ function getConnection() {
     }
 }
 
+function hiveOAuthProviderAvailability() {
+    $appleConfigured = !empty(getenv('HIVE_APPLE_CLIENT_ID')) && !empty(getenv('HIVE_APPLE_TEAM_ID'))
+        && !empty(getenv('HIVE_APPLE_KEY_ID'))
+        && (!empty(getenv('HIVE_APPLE_PRIVATE_KEY_PATH')) || !empty(getenv('HIVE_APPLE_PRIVATE_KEY')));
+    $xConfigured = !empty(getenv('HIVE_X_CLIENT_ID')) && !empty(getenv('HIVE_X_CLIENT_SECRET'));
+    $googleConfigured = !empty(getenv('HIVE_GOOGLE_CLIENT_ID')) && !empty(getenv('HIVE_GOOGLE_CLIENT_SECRET'));
+    $facebookConfigured = !empty(getenv('HIVE_FACEBOOK_CLIENT_ID')) && !empty(getenv('HIVE_FACEBOOK_CLIENT_SECRET'));
+    return [
+        'apple' => (bool)$appleConfigured,
+        'x' => (bool)$xConfigured,
+        'google' => (bool)$googleConfigured,
+        'facebook' => (bool)$facebookConfigured
+    ];
+}
+
 // Initialize database tables
 function initDatabase() {
     $conn = getConnection();
@@ -52,6 +67,7 @@ function initDatabase() {
         work VARCHAR(100) DEFAULT '',
         education VARCHAR(100) DEFAULT '',
         location VARCHAR(100) DEFAULT '',
+        relationship VARCHAR(40) NOT NULL DEFAULT '',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )");
     if (!$conn->query("SHOW COLUMNS FROM users LIKE 'cover_photo'")->fetch()) {
@@ -59,6 +75,132 @@ function initDatabase() {
     }
     if (!$conn->query("SHOW COLUMNS FROM users LIKE 'profile_effect'")->fetch()) {
         $conn->exec("ALTER TABLE users ADD profile_effect VARCHAR(30) NOT NULL DEFAULT 'none'");
+    }
+    if (!$conn->query("SHOW COLUMNS FROM users LIKE 'education'")->fetch()) {
+        $conn->exec("ALTER TABLE users ADD education VARCHAR(100) DEFAULT ''");
+    }
+    if (!$conn->query("SHOW COLUMNS FROM users LIKE 'relationship'")->fetch()) {
+        $conn->exec("ALTER TABLE users ADD relationship VARCHAR(40) NOT NULL DEFAULT ''");
+    }
+    $conn->exec("CREATE TABLE IF NOT EXISTS remember_tokens (
+        selector CHAR(24) PRIMARY KEY,
+        user_id INT NOT NULL,
+        token_hash CHAR(64) NOT NULL,
+        expires_at DATETIME NOT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        INDEX remember_tokens_user (user_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )");
+    $conn->exec("CREATE TABLE IF NOT EXISTS account_preferences (
+        user_id INT PRIMARY KEY,
+        discoverable TINYINT(1) NOT NULL DEFAULT 1,
+        allow_friend_requests TINYINT(1) NOT NULL DEFAULT 1,
+        notify_friend_requests TINYINT(1) NOT NULL DEFAULT 1,
+        notify_messages TINYINT(1) NOT NULL DEFAULT 1,
+        notify_reactions TINYINT(1) NOT NULL DEFAULT 1,
+        notify_calls TINYINT(1) NOT NULL DEFAULT 1,
+        notify_push TINYINT(1) NOT NULL DEFAULT 0,
+        notify_email TINYINT(1) NOT NULL DEFAULT 0,
+        default_post_visibility ENUM('public', 'friends', 'private') NOT NULL DEFAULT 'public',
+        personal_info_visibility ENUM('public', 'friends', 'private') NOT NULL DEFAULT 'public',
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )");
+    $preferenceColumns = [
+        'notify_push' => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'notify_email' => 'TINYINT(1) NOT NULL DEFAULT 0',
+        'notify_reactions' => 'TINYINT(1) NOT NULL DEFAULT 1',
+        'notify_calls' => 'TINYINT(1) NOT NULL DEFAULT 1',
+        'default_post_visibility' => "ENUM('public', 'friends', 'private') NOT NULL DEFAULT 'public'",
+        'personal_info_visibility' => "ENUM('public', 'friends', 'private') NOT NULL DEFAULT 'public'"
+    ];
+    foreach ($preferenceColumns as $column => $definition) {
+        if (!$conn->query("SHOW COLUMNS FROM account_preferences LIKE " . $conn->quote($column))->fetch()) {
+            $conn->exec("ALTER TABLE account_preferences ADD COLUMN $column $definition");
+        }
+    }
+    $conn->exec("CREATE TABLE IF NOT EXISTS oauth_identities (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        provider ENUM('apple', 'x', 'google', 'facebook') NOT NULL,
+        provider_subject VARCHAR(255) NOT NULL,
+        provider_email VARCHAR(255) DEFAULT NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY unique_oauth_identity (provider, provider_subject),
+        UNIQUE KEY unique_user_provider (user_id, provider),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    )");
+    $conn->exec("CREATE TABLE IF NOT EXISTS app_migrations (
+        migration_key VARCHAR(100) PRIMARY KEY,
+        applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )");
+    $appliedMigrations = array_fill_keys(
+        $conn->query('SELECT migration_key FROM app_migrations')->fetchAll(PDO::FETCH_COLUMN),
+        true
+    );
+    $migrationKey = 'expand_oauth_identity_providers_v1';
+    if (!isset($appliedMigrations[$migrationKey])) {
+        $conn->exec("ALTER TABLE oauth_identities MODIFY provider ENUM('apple', 'x', 'google', 'facebook') NOT NULL");
+        $conn->prepare('INSERT INTO app_migrations (migration_key) VALUES (?)')->execute([$migrationKey]);
+        $appliedMigrations[$migrationKey] = true;
+    }
+    $migrationKey = 'clear_sample_profile_details_v1';
+    if (!isset($appliedMigrations[$migrationKey])) {
+        $clearSampleDetails = $conn->prepare("
+            UPDATE users
+            SET bio = IF(bio = ?, '', bio),
+                work = IF(work = ?, '', work),
+                education = IF(education = ?, '', education),
+                location = IF(location = ?, '', location),
+                relationship = IF(relationship = ?, '', relationship)
+            WHERE bio = ? OR work = ? OR education = ? OR location = ? OR relationship = ?
+        ");
+        $sampleBio = 'Full-Stack Web Developer & Designer 🚀';
+        $sampleWork = 'Tech Solutions Inc.';
+        $sampleEducation = 'Cairo University';
+        $sampleLocation = 'Cairo, Egypt';
+        $sampleRelationship = 'Single';
+        $clearSampleDetails->execute([
+            $sampleBio, $sampleWork, $sampleEducation, $sampleLocation, $sampleRelationship,
+            $sampleBio, $sampleWork, $sampleEducation, $sampleLocation, $sampleRelationship
+        ]);
+        $conn->prepare('INSERT INTO app_migrations (migration_key) VALUES (?)')->execute([$migrationKey]);
+        $appliedMigrations[$migrationKey] = true;
+    }
+    $migrationKey = 'clear_seeded_about_details_v2';
+    if (!isset($appliedMigrations[$migrationKey])) {
+        $demoDetails = [
+            'bio' => ['Full-Stack Web Developer & Designer 🚀', 'Welcome to SocialVibe! 🚀'],
+            'work' => ['Tech Solutions Inc.', 'Tech Company'],
+            'education' => ['Cairo University', 'University'],
+            'location' => ['Cairo, Egypt'],
+            'relationship' => ['Single']
+        ];
+        $setParts = [];
+        $whereParts = [];
+        $parameters = [];
+        foreach ($demoDetails as $column => $values) {
+            $marks = implode(',', array_fill(0, count($values), '?'));
+            $setParts[] = "$column = IF($column IN ($marks), '', $column)";
+            $whereParts[] = "$column IN ($marks)";
+            $parameters = array_merge($parameters, $values, $values);
+        }
+        $clearDemoDetails = $conn->prepare(
+            'UPDATE users SET ' . implode(', ', $setParts) . ' WHERE ' . implode(' OR ', $whereParts)
+        );
+        $clearDemoDetails->execute($parameters);
+        $conn->prepare('INSERT INTO app_migrations (migration_key) VALUES (?)')->execute([$migrationKey]);
+        $appliedMigrations[$migrationKey] = true;
+    }
+    $migrationKey = 'replace_placeholder_display_names_v1';
+    if (!isset($appliedMigrations[$migrationKey])) {
+        $conn->exec("
+            UPDATE users
+            SET display_name = username
+            WHERE display_name IN ('User Name', 'Unknown User', 'Unknown')
+        ");
+        $conn->prepare('INSERT INTO app_migrations (migration_key) VALUES (?)')->execute([$migrationKey]);
+        $appliedMigrations[$migrationKey] = true;
     }
     $conn->exec("CREATE TABLE IF NOT EXISTS presence_sessions (
         user_id INT NOT NULL,
@@ -230,7 +372,7 @@ function initDatabase() {
         call_id CHAR(36) NOT NULL,
         sender_id INT NOT NULL,
         receiver_id INT NOT NULL,
-        signal_type ENUM('offer', 'answer', 'candidate') NOT NULL,
+        signal_type ENUM('offer', 'answer', 'candidate', 'screen_settings') NOT NULL,
         payload LONGTEXT NOT NULL,
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         INDEX recipient_signals (receiver_id, id),
@@ -239,6 +381,20 @@ function initDatabase() {
         FOREIGN KEY (call_id) REFERENCES calls(id) ON DELETE CASCADE,
         FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE CASCADE,
         FOREIGN KEY (receiver_id) REFERENCES users(id) ON DELETE CASCADE
+    )");
+    $signalType = $conn->query("SELECT COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'call_signals' AND COLUMN_NAME = 'signal_type'")->fetchColumn();
+    if ($signalType && strpos($signalType, "'screen_settings'") === false) {
+        $conn->exec("ALTER TABLE call_signals MODIFY signal_type ENUM('offer', 'answer', 'candidate', 'screen_settings') NOT NULL");
+    }
+    $conn->exec("CREATE TABLE IF NOT EXISTS realtime_events (
+        id BIGINT AUTO_INCREMENT PRIMARY KEY,
+        user_id INT NOT NULL,
+        event_type VARCHAR(32) NOT NULL,
+        payload LONGTEXT NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX realtime_user_events (user_id, id),
+        INDEX realtime_event_expiry (created_at),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     )");
     if (!$conn->query("SHOW COLUMNS FROM call_participants LIKE 'is_muted'")->fetch()) {
         $conn->exec('ALTER TABLE call_participants ADD is_muted TINYINT(1) NOT NULL DEFAULT 0');
@@ -296,6 +452,8 @@ function initDatabase() {
 function startAppSession() {
     if (session_status() === PHP_SESSION_NONE) {
         $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.use_strict_mode', '1');
         session_set_cookie_params([
             'httponly' => true,
             'secure' => $isHttps,
@@ -307,10 +465,65 @@ function startAppSession() {
 
 function requireAuthenticatedUser() {
     startAppSession();
-    if (empty($_SESSION['user_id'])) {
+    if (empty($_SESSION['user_id']) && !restoreRememberedSession()) {
         jsonResponse(['error' => 'Please sign in to continue.'], 401);
     }
     return (int)$_SESSION['user_id'];
+}
+
+function restoreRememberedSession() {
+    if (!empty($_SESSION['user_id'])) {
+        return true;
+    }
+    $cookie = $_COOKIE['hive_remember'] ?? '';
+    if (!is_string($cookie) || !preg_match('/^([a-f0-9]{24})\.([a-f0-9]{64})$/', $cookie, $parts)) {
+        if ($cookie !== '') {
+            $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+            setcookie('hive_remember', '', [
+                'expires' => time() - 3600,
+                'path' => '/',
+                'secure' => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax'
+            ]);
+        }
+        return false;
+    }
+    $conn = initDatabase();
+    $stmt = $conn->prepare('
+        SELECT user_id, token_hash
+        FROM remember_tokens
+        WHERE selector = ? AND expires_at > CURRENT_TIMESTAMP
+    ');
+    $stmt->execute([$parts[1]]);
+    $token = $stmt->fetch();
+    if (!$token || !hash_equals($token['token_hash'], hash('sha256', $parts[2]))) {
+        $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+        setcookie('hive_remember', '', [
+            'expires' => time() - 3600,
+            'path' => '/',
+            'secure' => $isHttps,
+            'httponly' => true,
+            'samesite' => 'Lax'
+        ]);
+        return false;
+    }
+    $conn->prepare("
+        UPDATE remember_tokens
+        SET expires_at = DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 10 YEAR)
+        WHERE selector = ?
+    ")->execute([$parts[1]]);
+    $isHttps = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+    setcookie('hive_remember', $cookie, [
+        'expires' => time() + 10 * 365 * 24 * 60 * 60,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax'
+    ]);
+    session_regenerate_id(true);
+    $_SESSION['user_id'] = (int)$token['user_id'];
+    return true;
 }
 
 // CORS Headers for API

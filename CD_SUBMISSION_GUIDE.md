@@ -1,4 +1,4 @@
-# 💿 Connectify - Project & CD Submission Guide
+# 💿 Hive - Project & CD Submission Guide
 ## Practical Exam: Web Programming (المشروع العملي لمادة برمجة الويب)
 
 ---
@@ -18,7 +18,7 @@ Based on the official exam guidelines:
 ```text
 social media/
 ├── index.html                  # Main Social Feed, Stories, Messenger, Fixed Calculator
-├── profile.html                # User Profile Page, Edit Info, Photo Gallery, Friends
+├── profile.html                # User Profile Page, Edit Info, Friends
 ├── calculator.html             # Standalone Dedicated Web Calculator
 ├── PROJECT_PRESENTATION.html   # Printable Presentation Document (A4 Print-Ready)
 ├── database.sql                # Complete Relational MySQL Database Script
@@ -32,7 +32,8 @@ social media/
     ├── profile.php             # Profile API (GET & POST) with JSON/MySQL fallback
     ├── posts.php               # Posts CRUD API
     ├── likes.php               # Like & Multi-reaction API
-    └── comments.php            # Comments API
+    ├── comments.php            # Comments API
+    └── realtime_server.php     # Authenticated WebSocket event service
 ```
 
 ---
@@ -42,15 +43,23 @@ social media/
 #### Method 1: Instant Direct Browser Execution (Zero Setup)
 1. Double-click **`index.html`** or **`profile.html`** in any web browser (Google Chrome, Microsoft Edge, Firefox).
 2. The entire website runs immediately with full interactivity, real-time AI chats, persistent storage (`localStorage`), image uploads, and the fixed calculator.
+   PHP/MySQL authentication, VoIP calls, and WebSocket messaging require Method 2.
 
 #### Method 2: Running with XAMPP (Apache + PHP + MySQL)
 1. Copy the `social media` folder into your XAMPP web root:
    `C:\xampp\htdocs\social media`
 2. Start **Apache** and **MySQL** from the XAMPP Control Panel.
 3. Open `http://localhost/phpmyadmin` in your browser.
-4. Create a new database named `social_media_db`.
-5. Import `database.sql` into `social_media_db`.
+4. Create a new database named `socialvibe`.
+5. Import `database.sql` into `socialvibe`.
 6. Open `http://localhost/social media/index.html` in your browser.
+7. In a separate terminal, start the real-time event service from the project directory:
+   `C:\xampp\php\php.exe php\realtime_server.php`
+   Keep this process running alongside Apache and MySQL. If it is unavailable, chat updates continue through the existing polling fallback.
+
+For HTTPS deployments, set `HIVE_WS_CERT` and `HIVE_WS_KEY` to the TLS certificate and private-key paths before starting the service. The WebSocket service listens on port `8081` by default; allow that port through the host firewall.
+
+Successful account sign-in is remembered on the same browser with an HttpOnly cookie that renews its 30-day lifetime when used; signing out removes that device token. Screen-share audio is sent only when the browser provides an audio track. Mobile browsers and operating systems may block screen capture, shared-system audio, or microphone use while another app is foregrounded; a web page cannot override those platform restrictions.
 
 ---
 
@@ -84,4 +93,3 @@ social media/
 
 6. **White / Dark Theme:**
    - Universal CSS variable switching with persistent theme memory.
-

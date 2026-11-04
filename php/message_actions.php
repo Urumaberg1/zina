@@ -21,6 +21,22 @@ if (!$messageId || !in_array($action, ['edit', 'delete', 'react'], true)) {
     jsonResponse(['error' => 'Choose a valid message action.'], 400);
 }
 
+function publishMessageEvent($conn, $recipientIds, $eventType, $payload) {
+    $encoded = json_encode($payload, JSON_UNESCAPED_UNICODE);
+    if ($encoded === false) {
+        throw new RuntimeException('Could not encode the real-time message event.');
+    }
+    $stmt = $conn->prepare('
+        INSERT INTO realtime_events (user_id, event_type, payload)
+        VALUES (?, ?, ?)
+    ');
+    foreach (array_unique(array_map('intval', $recipientIds)) as $recipientId) {
+        if ($recipientId !== (int)$payload['actor_id']) {
+            $stmt->execute([$recipientId, $eventType, $encoded]);
+        }
+    }
+}
+
 try {
     $conn = initDatabase();
     $stmt = $conn->prepare('
@@ -41,11 +57,24 @@ try {
     }
 
     if ($message['group_id'] !== null) {
+        $groupId = (int)$message['group_id'];
         $memberStmt = $conn->prepare('SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?');
-        $memberStmt->execute([(int)$message['group_id'], $userId]);
+        $memberStmt->execute([$groupId, $userId]);
+        $recipientStmt = $conn->prepare('SELECT user_id FROM group_members WHERE group_id = ? AND user_id <> ?');
+        $recipientStmt->execute([$groupId, $userId]);
+        $recipientIds = array_column($recipientStmt->fetchAll(), 'user_id');
+        $chatId = 'group_' . $groupId;
     } else {
-        $otherId = (int)$message['receiver_id'];
-        if ($otherId === $userId) {
+        $senderId = (int)$message['sender_id'];
+        $receiverId = (int)$message['receiver_id'];
+        if ($senderId === $userId) {
+            $otherId = $receiverId;
+        } elseif ($receiverId === $userId) {
+            $otherId = $senderId;
+        } else {
+            jsonResponse(['error' => 'You are not a participant in this conversation.'], 403);
+        }
+        if ($otherId === $userId || !$otherId) {
             jsonResponse(['error' => 'Invalid direct conversation.'], 400);
         }
         $memberStmt = $conn->prepare("
@@ -54,10 +83,21 @@ try {
                 AND status = 'accepted'
         ");
         $memberStmt->execute([$userId, $otherId, $userId, $otherId]);
+        $recipientIds = [$otherId];
+        $chatId = 'user_' . $userId;
     }
     if (!$memberStmt->fetch()) {
         jsonResponse(['error' => 'You no longer have access to this conversation.'], 403);
     }
+    $actorStmt = $conn->prepare('SELECT display_name FROM users WHERE id = ?');
+    $actorStmt->execute([$userId]);
+    $eventPayload = [
+        'message_id' => (int)$messageId,
+        'chat_id' => $chatId,
+        'author_id' => (int)$message['sender_id'],
+        'actor_id' => $userId,
+        'actor_name' => (string)$actorStmt->fetchColumn()
+    ];
 
     if ($action === 'react') {
         if ($message['deleted_at'] !== null) {
@@ -73,6 +113,7 @@ try {
             (!is_string($reaction) || !in_array($reaction, $allowedReactions, true))) {
             jsonResponse(['error' => 'Choose a valid message reaction.'], 400);
         }
+        $conn->beginTransaction();
         if ($reaction === null || $reaction === '') {
             $reactionStmt = $conn->prepare('DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?');
             $reactionStmt->execute([$messageId, $userId]);
@@ -83,6 +124,10 @@ try {
             ');
             $reactionStmt->execute([$messageId, $userId, $reaction]);
         }
+        publishMessageEvent($conn, $recipientIds, 'message_reaction', array_merge($eventPayload, [
+            'reaction' => $reaction ?: null
+        ]));
+        $conn->commit();
         jsonResponse(['status' => 'success', 'message_id' => $messageId, 'reaction' => $reaction ?: null]);
     }
 
@@ -95,11 +140,15 @@ try {
         if ($content === '' || strlen($content) > 5000) {
             jsonResponse(['error' => 'Edited messages must be between 1 and 5000 characters.'], 400);
         }
+        $conn->beginTransaction();
         $stmt = $conn->prepare('UPDATE messages SET content = ?, edited_at = CURRENT_TIMESTAMP WHERE id = ? AND sender_id = ? AND deleted_at IS NULL');
         $stmt->execute([$content, $messageId, $userId]);
+        publishMessageEvent($conn, $recipientIds, 'message_updated', $eventPayload);
+        $conn->commit();
         jsonResponse(['status' => 'success', 'message_id' => $messageId, 'content' => $content]);
     }
 
+    $conn->beginTransaction();
     $stmt = $conn->prepare("
         UPDATE messages
         SET content = '', attachment_path = NULL, attachment_type = NULL,
@@ -107,6 +156,9 @@ try {
         WHERE id = ? AND sender_id = ? AND deleted_at IS NULL
     ");
     $stmt->execute([$messageId, $userId]);
+    $conn->prepare('DELETE FROM message_reactions WHERE message_id = ?')->execute([$messageId]);
+    publishMessageEvent($conn, $recipientIds, 'message_deleted', $eventPayload);
+    $conn->commit();
     if ($message['attachment_path']) {
         $filePath = __DIR__ . '/uploads/messages/' . basename($message['attachment_path']);
         if (is_file($filePath) && !unlink($filePath)) {
@@ -115,6 +167,9 @@ try {
     }
     jsonResponse(['status' => 'success', 'message_id' => $messageId]);
 } catch (Throwable $error) {
+    if (isset($conn) && $conn->inTransaction()) {
+        $conn->rollBack();
+    }
     error_log('Message action API error: ' . $error->getMessage());
     jsonResponse(['error' => 'The message could not be updated.'], 500);
 }
